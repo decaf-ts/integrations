@@ -2,6 +2,13 @@ import { Context, ContextLock } from "@decaf-ts/core";
 import { ConflictError } from "@decaf-ts/db-decorators";
 import { WatchError, type RedisClientType } from "redis";
 import type { RedisAdapter } from "./adapter";
+import {
+  redisIndexKey,
+  redisIndexValues,
+  redisWriteOptions,
+  redisWriteScript,
+} from "./indexes";
+import { deserialize } from "./serialization";
 
 /**
  * @description A pending write buffered for the duration of a transaction
@@ -16,8 +23,8 @@ export type RedisBufferedValue = string | null;
  * @description Redis-native transaction lock for the Redis adapter
  * @summary Backs `@transactional()` with a dedicated Redis connection carrying a
  * native `MULTI` command queue plus an in-memory read cache. Every CRUD write
- * performed under an active transaction is queued on the native `MULTI` object and
- * mirrored into the read cache, so the transaction observes its own writes
+ * performed under an active transaction is buffered in the read cache and queued
+ * on the native `MULTI` object at commit, so the transaction observes its own writes
  * (read-your-writes) while remaining invisible to every other connection until
  * {@link RedisContextLock.commit} issues `WATCH` and `EXEC`. If a watched table
  * changed concurrently, `EXEC` aborts and the transaction raises a
@@ -61,7 +68,7 @@ export class RedisContextLock<
   }
 
   /**
-   * @description Queues a serialized record on the native transaction and buffers it for reads
+   * @description Buffers a serialized record for read-your-writes and commit
    * @param {string} table - The table (model) name
    * @param {string} id - The record id
    * @param {string} value - The serialized record
@@ -74,14 +81,10 @@ export class RedisContextLock<
       this.readCache.set(table, entries);
     }
     entries.set(id, value);
-    if (!this.multi) return;
-    const key = this.adapter.recordKey(table);
-    if (value === null) this.multi.hDel(key, id);
-    else this.multi.hSet(key, id, value);
   }
 
   /**
-   * @description Queues a record deletion on the native transaction and buffers it
+   * @description Buffers a record deletion until commit
    * @param {string} table - The table (model) name
    * @param {string} id - The record id
    * @return {void}
@@ -95,9 +98,7 @@ export class RedisContextLock<
    * @param {string} table - The table (model) name
    * @return {Map<string, RedisBufferedValue> | undefined} The buffered entries
    */
-  tableEntries(
-    table: string
-  ): Map<string, RedisBufferedValue> | undefined {
+  tableEntries(table: string): Map<string, RedisBufferedValue> | undefined {
     return this.readCache.get(table);
   }
 
@@ -124,8 +125,8 @@ export class RedisContextLock<
 
   /**
    * @description Flushes the queued writes atomically and ends the transaction
-   * @summary `WATCH`es every touched table on the dedicated connection, then runs
-   * the native `MULTI` queue with `EXEC`. If a watched table changed concurrently,
+   * @summary `WATCH`es every touched table and index manifest on the dedicated
+   * connection, then runs the native `MULTI` queue with `EXEC`. If either changed,
    * `EXEC` aborts with a `WatchError` and the transaction raises a
    * `ConflictError`. On success (or conflict) the dedicated connection is released
    * and the concurrency permit returned.
@@ -137,11 +138,30 @@ export class RedisContextLock<
       await super.commit(context);
       return;
     }
-    const watched = [...this.readCache.keys()].map((table) =>
-      this.adapter.recordKey(table)
-    );
+    const watched = [...this.readCache.keys()].flatMap((table) => {
+      const key = this.adapter.recordKey(table);
+      return [key, redisIndexKey(key)];
+    });
     try {
       if (watched.length) await this.txClient.watch(watched);
+      // Resolve manifests after WATCH. Every key is declared in the scripts,
+      // and a concurrent backfill invalidates EXEC rather than omitting indexes.
+      for (const [table, entries] of this.readCache) {
+        const key = this.adapter.recordKey(table);
+        const signature =
+          (await this.txClient.hGet(redisIndexKey(key), "fields")) ?? "[]";
+        for (const [id, value] of entries) {
+          const options = redisWriteOptions(
+            key,
+            value === null ? "delete" : "upsert",
+            id,
+            value ?? "",
+            value === null ? "{}" : redisIndexValues(deserialize(value), id),
+            signature
+          );
+          this.multi.eval(redisWriteScript, options);
+        }
+      }
       await this.multi.exec();
     } catch (e: unknown) {
       if (e instanceof WatchError)
@@ -161,10 +181,7 @@ export class RedisContextLock<
    * @param {Context<any>} context - The context the transaction ran under
    * @return {Promise<void>} A promise that resolves once the transaction ends
    */
-  override async rollback(
-    err: Error,
-    context: Context<any>
-  ): Promise<void> {
+  override async rollback(err: Error, context: Context<any>): Promise<void> {
     await this.releaseTx();
     await super.rollback(err, context);
   }

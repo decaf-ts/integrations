@@ -1,10 +1,5 @@
 import { RawRedisQuery } from "./types";
-import {
-  Adapter,
-  MaybeContextualArg,
-  Paginator,
-  RawResult,
-} from "@decaf-ts/core";
+import { Adapter, MaybeContextualArg, Paginator } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import type { Constructor } from "@decaf-ts/decoration";
 
@@ -87,30 +82,49 @@ export class RedisPaginator<M extends Model> extends Paginator<
     }
 
     const statement = this.prepare(this.statement);
-    let results: RawResult<any, any>;
-    if (!this._recordCount || !this._totalPages) {
-      this._totalPages = this._recordCount = 0;
-      results = await this.adapter.raw<any, false>(
-        { ...statement, limit: Number.MAX_SAFE_INTEGER },
+    let results: M[];
+    if (this._recordCount === undefined) {
+      // raw(false) already returns the total before LIMIT/OFFSET alongside the
+      // page. One snapshot supplies both; a separate count repeats the query
+      // and all model reconstruction and can observe a different table state.
+      const first = await this.adapter.raw<M[], false>(
+        { ...statement, skip: (page - 1) * this.size },
         false,
         ctx
       );
-      this._recordCount = results.count || results.data.length;
-      if (this._recordCount > 0) {
-        const size = statement?.limit || this.size;
-        this._totalPages = Math.ceil(this._recordCount / size);
-        return await this.page(page, ...ctxArgs);
+      if (first.count === undefined) {
+        // Custom raw() implementations may omit the optional count metadata.
+        // Preserve their old full-count fallback instead of treating page size
+        // as total size. The standard Redis adapter always supplies count.
+        const all = await this.adapter.raw<M[], false>(
+          { ...statement, skip: 0, limit: Number.MAX_SAFE_INTEGER },
+          false,
+          ctx
+        );
+        this._recordCount = all.count ?? Object.keys(all.data).length;
+      } else {
+        this._recordCount = first.count;
       }
+      this._totalPages = Math.ceil(this._recordCount / this.size);
+      results = first.data;
     } else {
+      if (this._recordCount === 0) return [];
       page = this.validatePage(page);
       statement.skip = (page - 1) * this.size;
-      results = await this.adapter.raw<any, true>(statement, true, ...ctxArgs);
+      results = await this.adapter.raw<M[], true>(statement, true, ...ctxArgs);
     }
+    if (this._recordCount === 0) {
+      this._currentPage = 1;
+      this._bookmark = undefined;
+      return [];
+    }
+    page = this.validatePage(page);
+    statement.skip = (page - 1) * this.size;
 
     this._currentPage = page;
     this._bookmark = results.length
-      ? results[results.length - 1][Model.pk(this.clazz)]
+      ? (results[results.length - 1][Model.pk(this.clazz)] as string | number)
       : undefined;
-    return results.data || results;
+    return results;
   }
 }

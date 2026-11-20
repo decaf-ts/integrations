@@ -1,0 +1,162 @@
+{
+  "baseline": "redis-native-corrected-baseline.json",
+  "optimized": "redis-native-optimized.json",
+  "profile": "redis-optimization-profile.json",
+  "methodology": "Both latency reports use unprofiled compiled Node, 200 samples/case, 30 warmups, 3 repetitions and isolated request child-context trees. Percentages compare median p50 across repetitions. Page+count now uses one backend query per variant; other command sequences are unchanged. Small timings are subject to host variance; no claim is made of an intentional speedup for unchanged read/count paths.",
+  "comparison": [
+    {
+      "records": 1000,
+      "operation": "read",
+      "nativeBeforeMs": 0.03958000000000084,
+      "nativeAfterMs": 0.04770899999999756,
+      "adapterBeforeMs": 0.06401900000003025,
+      "adapterAfterMs": 0.0608970000000113,
+      "repositoryBeforeMs": 0.2793100000000095,
+      "repositoryAfterMs": 0.4169640000000072,
+      "repositoryReductionPercent": -49.28359170813541,
+      "adapterReductionPercent": 4.876677236472715
+    },
+    {
+      "records": 1000,
+      "operation": "count",
+      "nativeBeforeMs": 0.029293999999993048,
+      "nativeAfterMs": 0.027551000000016757,
+      "adapterBeforeMs": 0.04810099999997419,
+      "adapterAfterMs": 0.05125699999996414,
+      "repositoryBeforeMs": 0.12774500000000444,
+      "repositoryAfterMs": 0.1312159999999949,
+      "repositoryReductionPercent": -2.7171317859723043,
+      "adapterReductionPercent": -6.561194153950312
+    },
+    {
+      "records": 1000,
+      "operation": "equality",
+      "nativeBeforeMs": 0.15756899999996676,
+      "nativeAfterMs": 0.13163299999996525,
+      "adapterBeforeMs": 0.59996000000001,
+      "adapterAfterMs": 0.48266000000000986,
+      "repositoryBeforeMs": 0.7585860000000366,
+      "repositoryAfterMs": 0.6188010000000759,
+      "repositoryReductionPercent": 18.427047164059708,
+      "adapterReductionPercent": 19.55130342022772
+    },
+    {
+      "records": 1000,
+      "operation": "membership",
+      "nativeBeforeMs": 0.36527000000000953,
+      "nativeAfterMs": 0.29455699999994067,
+      "adapterBeforeMs": 1.2877099999998336,
+      "adapterAfterMs": 0.998841000000084,
+      "repositoryBeforeMs": 1.4753709999999955,
+      "repositoryAfterMs": 1.0937219999998433,
+      "repositoryReductionPercent": 25.868002014418977,
+      "adapterReductionPercent": 22.432768247492596
+    },
+    {
+      "records": 1000,
+      "operation": "due",
+      "nativeBeforeMs": 0.2213829999996051,
+      "nativeAfterMs": 0.23263299999985065,
+      "adapterBeforeMs": 0.7574819999999818,
+      "adapterAfterMs": 0.4755800000000363,
+      "repositoryBeforeMs": 0.811914999999999,
+      "repositoryAfterMs": 0.677833999999848,
+      "repositoryReductionPercent": 16.514167123424407,
+      "adapterReductionPercent": 37.215669811289544
+    },
+    {
+      "records": 1000,
+      "operation": "pagination",
+      "nativeBeforeMs": 0.35896699999966586,
+      "nativeAfterMs": 0.13974499999994805,
+      "adapterBeforeMs": 1.2683149999998022,
+      "adapterAfterMs": 0.45736100000021906,
+      "repositoryBeforeMs": 1.376292999999805,
+      "repositoryAfterMs": 0.6153779999999642,
+      "repositoryReductionPercent": 55.28728257718005,
+      "adapterReductionPercent": 63.9394787572259
+    },
+    {
+      "records": 10000,
+      "operation": "read",
+      "nativeBeforeMs": 0.04354599999999209,
+      "nativeAfterMs": 0.03819700000008197,
+      "adapterBeforeMs": 0.07255499999996573,
+      "adapterAfterMs": 0.05839800000001105,
+      "repositoryBeforeMs": 0.30447700000001987,
+      "repositoryAfterMs": 0.25106700000003457,
+      "repositoryReductionPercent": 17.541554862922915,
+      "adapterReductionPercent": 19.512094273256654
+    },
+    {
+      "records": 10000,
+      "operation": "count",
+      "nativeBeforeMs": 0.0379449999999224,
+      "nativeAfterMs": 0.03233799999998155,
+      "adapterBeforeMs": 0.05276000000003478,
+      "adapterAfterMs": 0.050229999999942265,
+      "repositoryBeforeMs": 0.12271000000009735,
+      "repositoryAfterMs": 0.10978899999997793,
+      "repositoryReductionPercent": 10.529704180677346,
+      "adapterReductionPercent": 4.795299469467107
+    },
+    {
+      "records": 10000,
+      "operation": "equality",
+      "nativeBeforeMs": 0.19555800000000545,
+      "nativeAfterMs": 0.1447210000000041,
+      "adapterBeforeMs": 0.6648069999998825,
+      "adapterAfterMs": 0.4543509999999742,
+      "repositoryBeforeMs": 0.7637489999999616,
+      "repositoryAfterMs": 0.5995189999999866,
+      "repositoryReductionPercent": 21.50313781098021,
+      "adapterReductionPercent": 31.656706382445655
+    },
+    {
+      "records": 10000,
+      "operation": "membership",
+      "nativeBeforeMs": 0.3368350000000646,
+      "nativeAfterMs": 0.2855000000001837,
+      "adapterBeforeMs": 1.3241459999999279,
+      "adapterAfterMs": 0.8494800000000851,
+      "repositoryBeforeMs": 1.6542030000000523,
+      "repositoryAfterMs": 1.0132920000000922,
+      "repositoryReductionPercent": 38.74439835981073,
+      "adapterReductionPercent": 35.8469534326176
+    },
+    {
+      "records": 10000,
+      "operation": "due",
+      "nativeBeforeMs": 2.1395919999999933,
+      "nativeAfterMs": 2.2270300000000134,
+      "adapterBeforeMs": 3.558860000000095,
+      "adapterAfterMs": 3.0831880000000638,
+      "repositoryBeforeMs": 3.9498920000005455,
+      "repositoryAfterMs": 3.2522360000002664,
+      "repositoryReductionPercent": 17.662660143623743,
+      "adapterReductionPercent": 13.365853110266169
+    },
+    {
+      "records": 10000,
+      "operation": "pagination",
+      "nativeBeforeMs": 0.30520400000023074,
+      "nativeAfterMs": 0.14526999999998225,
+      "adapterBeforeMs": 1.2033679999995002,
+      "adapterAfterMs": 0.44992499999989377,
+      "repositoryBeforeMs": 1.459324999999808,
+      "repositoryAfterMs": 0.6099980000003598,
+      "repositoryReductionPercent": 58.199989721245096,
+      "adapterReductionPercent": 62.61118793252931
+    }
+  ],
+  "validation": {
+    "distinctRegressionTests": 103,
+    "backends": [
+      "Redis 8.6.3",
+      "Dragonfly default configuration"
+    ],
+    "build": "passed",
+    "typecheck": "passed",
+    "lint": "passed"
+  }
+}

@@ -61,18 +61,19 @@ export class RedisStatement<
    * @return {function(Model, Model): number} A comparator function for sorting model instances
    */
   private getSort() {
-    const selectors = this.orderBySelectors;
+    const selectors = this.orderBySelectors?.map(([key, direction]) => ({
+      key: key as keyof Model,
+      factor: String(direction).toLowerCase() === OrderDirection.ASC ? 1 : -1,
+      types: new WeakMap<Constructor<Model>, string | null>(),
+    }));
     return (el1: Model, el2: Model) => {
       if (!selectors || !selectors.length)
         throw new InternalError(
           "orderBySelectors not set. Should be impossible"
         );
-      for (const [key, direction] of selectors) {
-        const normalizedDirection = String(direction).toLowerCase();
-        const directionFactor =
-          normalizedDirection === OrderDirection.ASC ? 1 : -1;
-        const comparison = this.compareByKey(el1, el2, key as keyof Model);
-        if (comparison !== 0) return directionFactor * comparison;
+      for (const { key, factor, types } of selectors) {
+        const comparison = this.compareByKey(el1, el2, key, types);
+        if (comparison !== 0) return factor * comparison;
       }
       return 0;
     };
@@ -87,7 +88,12 @@ export class RedisStatement<
    * @param {keyof Model} key - The attribute to compare
    * @return {number} A negative number, zero or a positive number as per the comparison
    */
-  private compareByKey(el1: Model, el2: Model, key: keyof Model): number {
+  private compareByKey(
+    el1: Model,
+    el2: Model,
+    key: keyof Model,
+    types: WeakMap<Constructor<Model>, string | null>
+  ): number {
     const value1 = el1[key];
     const value2 = el2[key];
 
@@ -95,12 +101,15 @@ export class RedisStatement<
 
     if (value1 == null || value2 == null) return value1 == null ? 1 : -1;
 
-    const { designType: type } = Metadata.getPropDesignTypes(
-      el1.constructor as any,
-      key as string
-    );
-    const resolvedType =
-      (type && type.name && type.name.toLowerCase()) || typeof value1;
+    const clazz = el1.constructor as Constructor<Model>;
+    let declaredType = types.get(clazz);
+    if (declaredType === undefined) {
+      const { designType } = Metadata.getPropDesignTypes(clazz, key);
+      const name: string | undefined = designType?.name;
+      declaredType = name ? name.toLowerCase() : null;
+      types.set(clazz, declaredType);
+    }
+    const resolvedType = declaredType ?? typeof value1;
 
     switch (resolvedType) {
       case "string":
@@ -197,6 +206,8 @@ export class RedisStatement<
     const result: RawRedisQuery<M> = {
       select: this.selectSelector,
       from: this.fromSelector,
+      condition: this.whereCondition,
+      unfiltered: !this.whereCondition,
       where: this.whereCondition
         ? this.parseCondition(this.whereCondition).where
         : // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -208,8 +219,10 @@ export class RedisStatement<
       groupBy: this.groupBySelectors,
     };
 
-    if (typeof this.countSelector !== "undefined") result.count = this.countSelector;
-    if (this.countDistinctSelector) result.countDistinct = this.countDistinctSelector;
+    if (typeof this.countSelector !== "undefined")
+      result.count = this.countSelector;
+    if (this.countDistinctSelector)
+      result.countDistinct = this.countDistinctSelector;
     if (this.minSelector) result.min = this.minSelector;
     if (this.maxSelector) result.max = this.maxSelector;
     if (this.sumSelector) result.sum = this.sumSelector;
@@ -335,8 +348,9 @@ export class RedisStatement<
               );
               if (!this.isNumericType(attrType) && attrType !== "date") {
                 throw new QueryError(
-                  `BETWEEN operator requires numeric or date attributes, but "${attrName}" is ${attrType ||
-                    "unknown"}`
+                  `BETWEEN operator requires numeric or date attributes, but "${attrName}" is ${
+                    attrType || "unknown"
+                  }`
                 );
               }
               const [min, max] = comparison;
@@ -362,7 +376,8 @@ export class RedisStatement<
                 "BETWEEN max"
               )!;
               return (
-                comparableValue >= minComparable && comparableValue <= maxComparable
+                comparableValue >= minComparable &&
+                comparableValue <= maxComparable
               );
             }
             case Operator.EXISTS: {

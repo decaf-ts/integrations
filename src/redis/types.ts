@@ -1,6 +1,6 @@
 import { Model } from "@decaf-ts/decorator-validation";
 import { Constructor } from "@decaf-ts/decoration";
-import { AdapterFlags, Context } from "@decaf-ts/core";
+import { AdapterFlags, Condition, Context } from "@decaf-ts/core";
 
 /**
  * @description TLS settings accepted by {@link RedisAdapter}
@@ -55,6 +55,8 @@ export type RedisConfig = {
   prefix?: string;
   user?: string;
   tls?: RedisTlsConfig;
+  /** Disable secondary-index query planning (writes still maintain existing indexes). */
+  useSecondaryIndexes?: boolean;
 };
 
 /**
@@ -78,10 +80,10 @@ export interface RedisFlags extends AdapterFlags {
 export type RedisContext = Context<RedisFlags>;
 
 /**
- * @description Raw query descriptor applied in memory by the Redis adapter
- * @summary Mirrors the in-memory query shape of the core RAM adapter. The Redis
- * adapter loads the matching table, reverts records to models and evaluates the
- * predicate/sort/aggregation functions in JavaScript.
+ * @description Raw query descriptor executed by the Redis adapter
+ * @summary Retains a structured condition for index planning alongside the
+ * RAM-compatible predicate/sort/aggregation functions. The original predicate
+ * checks every indexed candidate; opaque predicates use the scan fallback.
  * @typedef {object} RawRedisQuery
  * @template M
  * @memberOf module:redis
@@ -90,6 +92,10 @@ export type RawRedisQuery<M extends Model = any> = {
   select: undefined | (keyof M)[];
   from: Constructor<M>;
   where: (el: M) => boolean;
+  /** Original condition retained for index planning; the predicate remains authoritative. */
+  condition?: Condition<M>;
+  /** Set by the statement builder only when there is no WHERE clause. */
+  unfiltered?: boolean;
   sort?: (el: M, el2: M) => number;
   groupBy?: (keyof M)[];
   limit?: number;

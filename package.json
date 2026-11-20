@@ -666,7 +666,9 @@
     "teardown-it-tests:erpnext": "docker compose -p decaf-erpnext-integration -f docker/erpnext-compose.yml down -v --remove-orphans",
     "repo:readme": "codex exec \"$(cat ./.codex/prompts/update-readme.md)\nbase_path is ./\"",
     "repo:pr": "npm run repo:doc && npm run repo:tests && npm run repo:readme",
-    "clean": "rimraf ./lib ./workdocs/coverage"
+    "clean": "rimraf ./lib ./workdocs/coverage",
+    "bench:redis": "node bin/benchmark-redis.cjs",
+    "bench:redis:native": "npm run build && node bin/benchmark-redis-native.cjs"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

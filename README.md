@@ -58,7 +58,7 @@ The graph node families added in SAA-1027 stage 3b construct these service class
 
 ## Redis adapter
 
-The `./redis` export adds a Redis (and any Redis-compatible server, such as DragonflyDB) persistence adapter. Each model table is stored as a single Redis hash (`<prefix>:<table>`, default prefix `decaf:redis`) whose fields are record ids and whose values are serialized records. Because Redis hashes are not queryable, queries load the matching table and apply filtering, sorting, aggregation and pagination in JavaScript, mirroring the core RAM adapter.
+The `./redis` export adds a Redis (and any Redis-compatible server, such as DragonflyDB) persistence adapter. Each model table is stored as a Redis hash (`<prefix>:<table>`, default prefix `decaf:redis`) whose fields are record ids and whose values are serialized records. Decaf's existing `@index()` declarations now create secondary indexes: equality, `IN`, numeric/date ranges, and supported `AND`/`OR` conditions fetch matching candidates rather than transferring and rebuilding the entire table. Primary-key equality and `IN` queries read the requested records directly; unfiltered counts use Redis `HLEN`.
 
 ```ts
 import { RedisAdapter } from "@decaf-ts/integrations/redis";
@@ -72,16 +72,86 @@ await repo.create(new User({ name: "John" }));
 
 `RedisConfig` accepts a full `url` connection string (it takes precedence) or the discrete `host`, `port`, `username`, `password`, and `database` fields, plus `prefix` (key namespace, defaults to `decaf:redis`) and `user` (identity stamped on created/updated records).
 
+Declare indexes using the usual Decaf model decorators; mapped column names and the component fields of composite indexes are supported. The repository API stays the same:
+
+```ts
+@column("event_id")
+@index()
+eventId!: string;
+
+// Only matching delivery records are fetched and rebuilt.
+await deliveryRepo.select().where(deliveryRepo.attr("eventId").eq(eventId)).execute();
+```
+
+Secondary indexes are backfilled lazily on the first supported query. To move that initial cost to startup, call `await adapter.rebuildIndexes(Delivery, Subscription)`. Backfill uses `HSCAN` on a dedicated connection and publishes its indexes atomically under `WATCH`/`MULTI`/`EXEC`. A concurrent write aborts the backfill; the query safely uses the full-table path, and a later query retries. Explicit `rebuildIndexes()` raises `ConflictError` on that contention so callers can retry it during a quiet period.
+
+Records retain their existing storage format. Index data lives under `<prefix>:<table>:__indexes_v1*`, uses additional Redis memory, and is maintained atomically alongside each create/update/delete, including transactional commits. All writers must use the updated adapter before indexed reads are enabled. For a rolling upgrade, initially set `useSecondaryIndexes: false`, upgrade every writer, rebuild any previously created indexes, then enable indexed reads. Direct writes to the underlying hashes also require a subsequent rebuild.
+
 ### Local test setup
 
 `npm run prepare-it-tests` boots the DragonflyDB container from `docker/dragonfly-compose.yml` on `localhost:6379` (or run `docker compose -f docker/dragonfly-compose.yml up -d --wait` directly), then run the integration tests with `npm run test:integration`.
 
 ### Behaviour and limitations
 
-- Queries are evaluated in JavaScript over loaded tables (RAM-adapter semantics); sorting and aggregation are not pushed down to the server.
+- The original JavaScript predicate always checks candidates, preserving RAM-adapter comparison semantics. Sorting, projection, and most aggregation still run in JavaScript over those candidates. Unindexed predicates and unsupported query shapes retain the full-table fallback; `OR` only uses indexes when both branches can provide complete candidate sets.
+- Transactional queries use the table plus buffered writes to preserve read-your-writes. Index changes become visible at commit.
+- `useSecondaryIndexes: false` disables index planning for comparisons/debugging. Writes continue maintaining existing indexes.
 - `@transactional()` is backed by `RedisContextLock`, which buffers writes on a dedicated connection and commits them atomically with `WATCH`/`MULTI`/`EXEC` optimistic locking.
 - `createdBy`/`updatedBy` stamps require a user identity: pass `user` in the adapter config (or an explicit `UUID` flag), otherwise user identification throws `UnsupportedError`.
 - Observer events are broadcast on the `decaf:redis:events` pub/sub channel so every process sharing the database refreshes its observers.
+
+### Performance benchmark
+
+`REDIS_URL=redis://localhost:6379 npm run bench:redis -- --baseline-ref <git-ref> --sizes 1000,10000 --iterations 10 --repeat 3` compares the current adapter with the actual Redis adapter source extracted from the selected Git commit (`HEAD` by default). Each variant runs in its own process and isolated Redis namespace, with identical records and repository operations. The runner alternates variant order and saves raw latency samples, p50/p95, cold-start cost, and environment details under `workdocs/benchmarks/`. It measures indexed lookup, membership, due-delivery filtering, primary keys, counts, pagination, an unindexed fallback, and updates. Initial data loading and index backfill are excluded from the warm measurements and reported separately.
+
+The [recorded local run](workdocs/benchmarks/redis-indexes.json) compares commit `d7e5c9a` with this implementation on Redis 8.6.3 / Node 24.16.0. At 10,000 records (512-byte payloads, five measured operations per case, three repetitions), median p50 latencies were:
+
+| Operation | Original | Improved | Speedup |
+| --- | ---: | ---: | ---: |
+| Indexed equality | 815.21 ms | 2.81 ms | 290× |
+| Due-delivery filtering | 2,058.26 ms | 10.84 ms | 190× |
+| Primary-key query | 784.96 ms | 0.79 ms | 990× |
+| Unfiltered count | 805.04 ms | 0.27 ms | 3,025× |
+| Filtered pagination | 4,078.93 ms | 2.90 ms | 1,405× |
+| Unindexed fallback | 795.58 ms | 793.28 ms | ≈1× |
+| Update | 3.14 ms | 2.82 ms | 1.11× |
+
+The first indexed query, including backfill, took a median 462 ms at 10,000 records. These are sequential Jest-based repository-harness measurements, not production capacity estimates. The Redis regression set (95 distinct tests) passed against both Redis and default-configured Dragonfly; build, lint, and type checks also passed.
+
+### Native Redis versus Decaf overhead
+
+```sh
+REDIS_URL=redis://localhost:6379 npm run bench:redis:native -- \
+  --sizes 1000,10000 --iterations 200 --warmup 30 --repeat 3 \
+  --matches 10 --payload-bytes 512 --out workdocs/benchmarks/redis-native-optimized.json
+```
+
+This benchmark builds the package and runs compiled CommonJS under ordinary Node.js, without Jest timing instrumentation. It compares native node-redis commands, direct `RedisAdapter.read()`/`raw()` calls, and repository APIs for reads, counts, indexed equality, membership, due-delivery queries, and pagination.
+
+All three paths use the same connection, stored records, date codec, index Lua, result fields, ordering, and Redis command sequence. Native reads include decoding and mapping stored column names to domain fields; they do not construct Decaf models. The two Decaf paths reuse explicit context flags; child contexts are cleared outside timing before each simulated request so previous requests cannot inflate later samples. Connection setup, context construction, fixture loading, and index backfill are excluded. The adapter path uses prebuilt raw queries; the repository path includes statement building and normal repository processing. Pagination returns its page and total count from one query in every path.
+
+Before each timed block, the harness asserts the complete result against independently generated fixtures and verifies the Redis command sequence. Tracing is removed before warmup and timing. It checks the final result again after measurement. Variant order rotates by case and repetition; explicit garbage collection occurs outside timed blocks. The report contains every latency sample, p50/p95/p99, sequential operations/s, and the median absolute overhead in microseconds. These measurements isolate abstraction overhead rather than compare alternative Redis query algorithms or estimate concurrent production capacity.
+
+`tests/integration/redis-native-benchmark.test.ts` runs the same harness with a small workload to check equivalence and namespace cleanup, without asserting machine-dependent performance thresholds. Its full-record assertions include mapped columns such as `event_id → eventId` and revived Dates.
+
+The [optimized native comparison](workdocs/benchmarks/redis-native-optimized.json) used Redis 8.6.3, Node 24.16.0, 200 measured operations per case, 30 warmups, and three repetitions. At 10,000 records, median p50 latencies across repetitions were:
+
+| Operation | Native | Adapter | Repository |
+| --- | ---: | ---: | ---: |
+| Read one record | 0.038 ms | 0.058 ms | 0.251 ms |
+| Count | 0.032 ms | 0.050 ms | 0.110 ms |
+| Indexed equality (10 records) | 0.145 ms | 0.454 ms | 0.600 ms |
+| Membership (30 records) | 0.286 ms | 0.849 ms | 1.013 ms |
+| Due deliveries (50 records) | 2.227 ms | 3.083 ms | 3.252 ms |
+| Page of 5 plus total count | 0.145 ms | 0.450 ms | 0.610 ms |
+
+The [corrected pre-optimization baseline](workdocs/benchmarks/redis-native-corrected-baseline.json) uses the same request-state isolation. Repository equality improved from 0.764 to 0.600 ms, membership from 1.654 to 1.013 ms, and pagination from 1.459 to 0.610 ms. Pagination also halves backend queries; the other cases keep their Redis command sequences. The earlier `redis-native.json` retained child contexts across samples and is superseded for overhead analysis.
+
+The [CPU profile summary](workdocs/benchmarks/redis-optimization-profile.json) identified repeated reflection, per-row logging setup, and date normalization. Batch hydration now shares column resolution and logging setup per query; constructors, property setters, date formats, NULL clearing, and persistence metadata remain intact. Sort directions/types are resolved once per query, and counts avoid sorting. First-page totals share the page's snapshot, with a fallback for custom raw adapters that omit count metadata. Schema changes between queries and custom adapter reversion hooks remain supported.
+
+Remaining costs include core model construction/reflection, decorated date setters, and repository/context wrappers. For a 10-record equality query the measured overhead is about 309 µs through the adapter and 455 µs through the full repository. These costs are still measurable. Further reductions in date normalization and core context handling require work in those shared libraries. The regression set now contains 103 distinct checks, passing on Redis and default-configured Dragonfly; build, lint and type checks pass.
+
+Add `--profile-dir /tmp/redis-cpu --repeat 1` to collect Node CPU profiles. Profiled reports are marked `profiled: true`; use separate unprofiled runs for latency comparisons.
 
 ## ERPNext adapter
 

@@ -39,15 +39,19 @@ import { RedisDispatch } from "./RedisDispatch";
 import { RedisContextLock } from "./RedisContextLock";
 import { createdByOnRedisCreateUpdate } from "./handlers";
 import { deserialize, serialize } from "./serialization";
+import { RedisIndexes, redisIndexValues } from "./indexes";
+import { redisHydrator } from "./hydration";
+
+const queryIndexManagers = new WeakMap<RedisAdapter, RedisIndexes>();
 
 /**
  * @description Redis adapter for data persistence
  * @summary The RedisAdapter implements the persistence layer on top of Redis
  * (or any Redis-compatible server such as DragonflyDB). Each model table is
- * stored as a single Redis hash whose fields are record ids and whose values are
- * serialized records. The adapter is modelled on the core RAM adapter: raw queries
- * load the matching table, revert every record to a model and then apply the same
- * filtering, sorting, aggregation and pagination logic in JavaScript.
+ * stored as a Redis hash whose fields are record ids and whose values are
+ * serialized records. Secondary indexes declared with `@index()` narrow query
+ * candidates on the server; the original RAM-style predicate, sorting and
+ * aggregation run on those candidates. Unsupported queries use a full-table scan.
  * `@transactional()` is backed by {@link RedisContextLock}, which buffers writes
  * on a dedicated connection and flushes them atomically with `MULTI`/`EXEC`.
  * @class RedisAdapter
@@ -67,6 +71,16 @@ export class RedisAdapter extends Adapter<
   RedisContext
 > {
   private _redisClient?: RedisClientType;
+  private get queryIndexes(): RedisIndexes {
+    // Adapter.for() returns a configuration-scoped proxy. Bind the manager to
+    // that receiver so prefixes and clients cannot leak across scoped adapters.
+    let manager = queryIndexManagers.get(this);
+    if (!manager) {
+      manager = new RedisIndexes(this);
+      queryIndexManagers.set(this, manager);
+    }
+    return manager;
+  }
 
   constructor(conf: RedisConfig = {}, alias?: string) {
     super(conf, RedisFlavour, alias);
@@ -175,6 +189,16 @@ export class RedisAdapter extends Adapter<
     return `${this.config.prefix ?? RedisDefaultPrefix}:${table}`;
   }
 
+  /** Prewarm or repair secondary indexes without changing the stored records. */
+  async rebuildIndexes(...models: Constructor<Model>[]): Promise<void> {
+    for (const model of models) {
+      if (!(await this.queryIndexes.rebuild(model)))
+        throw new ConflictError(
+          `Table ${Model.tableName(model)} changed while rebuilding Redis indexes; retry the rebuild`
+        );
+    }
+  }
+
   /**
    * @description Resolves the active transaction lock from a context, when present
    * @summary Returns the {@link RedisContextLock} only while a transaction is
@@ -185,8 +209,7 @@ export class RedisAdapter extends Adapter<
    */
   protected activeLock(ctx?: RedisContext): RedisContextLock | undefined {
     const lock = ctx?.getOrUndefined("transactionLock") as
-      | ContextLock
-      | undefined;
+      ContextLock | undefined;
     return lock instanceof RedisContextLock && lock.active ? lock : undefined;
   }
 
@@ -212,8 +235,8 @@ export class RedisAdapter extends Adapter<
 
   /**
    * @description Converts a stored record back to a model instance
-   * @summary Delegates to the base implementation, reattaching the primary key
-   * extracted from the record's Redis hash field.
+   * @summary Preserves already rebuilt instances. Otherwise delegates to the
+   * base implementation, reattaching the primary key from the Redis hash field.
    * @template M - The model type to revert to
    * @param {Record<string, any>} obj - The stored record
    * @param {Constructor<M>} clazz - The model constructor
@@ -227,6 +250,11 @@ export class RedisAdapter extends Adapter<
     transient?: Record<string, any>,
     ...args: [...any[], RedisContext]
   ): M {
+    // raw() already rebuilt query results. Core Statement.processRecord calls
+    // revert() again; interpreting that Model as a storage record loses mapped
+    // columns (eventId is no longer stored under event_id) and repeats the work.
+    if (obj instanceof clazz && obj[Model.pk(clazz)] === id && !transient)
+      return obj;
     return super.revert(obj, clazz, id, transient, ...args);
   }
 
@@ -267,7 +295,13 @@ export class RedisAdapter extends Adapter<
       lock.setRecord(table, field, serialized);
       return model;
     }
-    const created = await this.client.hSetNX(key, field, serialized);
+    const [created] = await this.queryIndexes.write(
+      key,
+      "create",
+      field,
+      serialized,
+      redisIndexValues(deserialize(serialized), field)
+    );
     if (created === 0)
       throw new ConflictError(
         `Record with id ${id} already exists in table ${table}`
@@ -350,12 +384,17 @@ export class RedisAdapter extends Adapter<
       lock.setRecord(table, field, serialized);
       return model;
     }
-    const exists = await this.client.hExists(key, field);
-    if (!exists)
+    const [updated] = await this.queryIndexes.write(
+      key,
+      "update",
+      field,
+      serialized,
+      redisIndexValues(deserialize(serialized), field)
+    );
+    if (!updated)
       throw new NotFoundError(
         `Record with id ${id} not found in table ${table}`
       );
-    await this.client.hSet(key, field, serialized);
     return model;
   }
 
@@ -392,13 +431,18 @@ export class RedisAdapter extends Adapter<
       lock.deleteRecord(table, field);
       return deserialize(raw);
     }
-    const raw = await this.client.hGet(key, field);
-    if (raw === null || raw === undefined)
+    const [deleted, raw] = await this.queryIndexes.write(
+      key,
+      "delete",
+      field,
+      "",
+      "{}"
+    );
+    if (!deleted)
       throw new NotFoundError(
         `Record with id ${id} not found in table ${table}`
       );
-    await this.client.hDel(key, field);
-    return deserialize(raw);
+    return deserialize(raw!);
   }
 
   /**
@@ -430,9 +474,9 @@ export class RedisAdapter extends Adapter<
 
   /**
    * @description Executes a raw query against Redis
-   * @summary Loads the matching table, reverts every record to a model and
-   * applies the in-memory filtering, sorting, aggregation and pagination logic.
-   * This mirrors the core RAM adapter, since Redis hashes are not queryable.
+   * @summary Fetches indexed candidates when possible, otherwise loads the table.
+   * Reverts candidates and applies the original filtering, sorting, aggregation
+   * and pagination logic. Transactional queries merge the buffered writes.
    * @template R - The query return type
    * @template D - Whether only documents are returned
    * @param {RawRedisQuery<any>} rawInput - The query specification
@@ -445,7 +489,7 @@ export class RedisAdapter extends Adapter<
     ...args: ContextualArgs<RedisContext>
   ): Promise<RawResult<R, D>> {
     const { log, ctx } = this.logCtx(args, this.raw);
-    log.debug(`performing raw query: ${JSON.stringify(rawInput)}`);
+    log.debug(`performing raw query on ${rawInput.from.name}`);
 
     const {
       where,
@@ -464,23 +508,40 @@ export class RedisAdapter extends Adapter<
     } = rawInput;
     let { select } = rawInput;
     const table = Model.tableName(from);
-    const entries = await this.loadTable(table, ctx);
+    const transactional = this.activeLock(ctx);
+    if (
+      rawInput.unfiltered &&
+      "count" in rawInput &&
+      !countField &&
+      !transactional
+    ) {
+      return (await this.client.hLen(this.recordKey(table))) as RawResult<R, D>;
+    }
+    const indexed =
+      !transactional && this.config.useSecondaryIndexes !== false
+        ? await this.queryIndexes.load(from, rawInput.condition)
+        : undefined;
+    const entries = indexed ?? (await this.loadTable(table, ctx));
     const clazz = from;
     const id = Model.pk(from);
     const props = Metadata.get(from, Metadata.key(DBKeys.ID, id as string));
 
-    let result: any[] = entries.map(([pk, r]) =>
-      this.revert(
-        deserialize(r),
-        from,
-        Sequence.parseValue(props.type as any, pk as string) as string,
-        undefined,
-        ctx
+    // Keep subclasses' custom reversion hooks authoritative. The standard path
+    // can share reflection and logging setup across all rows in this query.
+    const hydrate =
+      this.revert === RedisAdapter.prototype.revert
+        ? redisHydrator(from, id, this.logCtx([ctx], this.revert).log)
+        : (record: Record<string, any>, pk: PrimaryKeyType) =>
+            this.revert(record, from, pk, undefined, ctx);
+    let result: any[] = entries.map(([pk, raw]) =>
+      hydrate(
+        deserialize(raw),
+        Sequence.parseValue(props.type as any, pk) as PrimaryKeyType
       )
     );
-    if (sort) result = result.sort(sort);
-
     result = where ? result.filter(where) : result;
+    if (sort && !("count" in rawInput) && countDistinctField === undefined)
+      result = result.sort(sort);
 
     if ("count" in rawInput) {
       if (!countField) return result.length as unknown as RawResult<R, D>;

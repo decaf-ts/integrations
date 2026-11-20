@@ -1,0 +1,339 @@
+{
+  "methodology": "Node V8 whole-process CPU samples over native, adapter and repository cases; includes setup, warmup and explicit garbage collection. Category weights are sampled self time, not per-query latency attribution. Latency comparisons use separate unprofiled runs.",
+  "before": {
+    "sampledNonIdleMs": 4144.892,
+    "categories": [
+      {
+        "category": "other",
+        "sampledSelfMs": 1555.855,
+        "percentOfNonIdleSamples": 37.54
+      },
+      {
+        "category": "metadata reflection",
+        "sampledSelfMs": 855.877,
+        "percentOfNonIdleSamples": 20.65
+      },
+      {
+        "category": "date normalization and setters",
+        "sampledSelfMs": 566.274,
+        "percentOfNonIdleSamples": 13.66
+      },
+      {
+        "category": "logging and context",
+        "sampledSelfMs": 423.856,
+        "percentOfNonIdleSamples": 10.23
+      },
+      {
+        "category": "shared Redis codec",
+        "sampledSelfMs": 392.358,
+        "percentOfNonIdleSamples": 9.47
+      },
+      {
+        "category": "garbage collection",
+        "sampledSelfMs": 350.672,
+        "percentOfNonIdleSamples": 8.46
+      }
+    ],
+    "topFunctions": [
+      {
+        "function": "(idle)",
+        "location": "",
+        "sampledSelfMs": 2473.972
+      },
+      {
+        "function": "(garbage collector)",
+        "location": "",
+        "sampledSelfMs": 350.672
+      },
+      {
+        "function": "getValueBySplitter",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 293.191
+      },
+      {
+        "function": "dateFromFormat",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 282.834
+      },
+      {
+        "function": "deserialize",
+        "location": "lib/cjs/redis/serialization.cjs",
+        "sampledSelfMs": 269.769
+      },
+      {
+        "function": "Symbol",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 155.016
+      },
+      {
+        "function": "<anonymous>",
+        "location": "lib/cjs/redis/adapter.cjs",
+        "sampledSelfMs": 137.172
+      },
+      {
+        "function": "writeUtf8String",
+        "location": "",
+        "sampledSelfMs": 123.555
+      },
+      {
+        "function": "set",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/validation/decorators.cjs",
+        "sampledSelfMs": 102.959
+      },
+      {
+        "function": "get",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 100.603
+      },
+      {
+        "function": "<anonymous>",
+        "location": "lib/cjs/redis/serialization.cjs",
+        "sampledSelfMs": 92.789
+      },
+      {
+        "function": "formatDate",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 91.804
+      },
+      {
+        "function": "(program)",
+        "location": "",
+        "sampledSelfMs": 91.213
+      },
+      {
+        "function": "build",
+        "location": "lib/cjs/redis/indexes.cjs",
+        "sampledSelfMs": 89.032
+      },
+      {
+        "function": "get",
+        "location": "node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+        "sampledSelfMs": 84.38
+      },
+      {
+        "function": "<anonymous>",
+        "location": "<benchmark>/harness.cjs",
+        "sampledSelfMs": 62.021
+      },
+      {
+        "function": "fromEnv",
+        "location": "node_modules/@decaf-ts/logging/lib/cjs/environment.cjs",
+        "sampledSelfMs": 61.658
+      },
+      {
+        "function": "<anonymous>",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 58.703
+      },
+      {
+        "function": "fromModel",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/model/ModelRegistry.cjs",
+        "sampledSelfMs": 54.308
+      },
+      {
+        "function": "constr",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 50.327
+      },
+      {
+        "function": "collect",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/overrides/overrides.cjs",
+        "sampledSelfMs": 49.506
+      },
+      {
+        "function": "bindDateToString",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 47.455
+      },
+      {
+        "function": "revert",
+        "location": "node_modules/@decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+        "sampledSelfMs": 46.738
+      },
+      {
+        "function": "wrapSafe",
+        "location": "node:internal/modules/cjs/loader",
+        "sampledSelfMs": 45.651
+      },
+      {
+        "function": "isClass",
+        "location": "node_modules/@decaf-ts/logging/lib/cjs/utils.cjs",
+        "sampledSelfMs": 43.34
+      }
+    ]
+  },
+  "after": {
+    "sampledNonIdleMs": 3345.192,
+    "categories": [
+      {
+        "category": "other",
+        "sampledSelfMs": 1486.703,
+        "percentOfNonIdleSamples": 44.44
+      },
+      {
+        "category": "date normalization and setters",
+        "sampledSelfMs": 577.03,
+        "percentOfNonIdleSamples": 17.25
+      },
+      {
+        "category": "shared Redis codec",
+        "sampledSelfMs": 347.485,
+        "percentOfNonIdleSamples": 10.39
+      },
+      {
+        "category": "logging and context",
+        "sampledSelfMs": 323.547,
+        "percentOfNonIdleSamples": 9.67
+      },
+      {
+        "category": "garbage collection",
+        "sampledSelfMs": 293.769,
+        "percentOfNonIdleSamples": 8.78
+      },
+      {
+        "category": "metadata reflection",
+        "sampledSelfMs": 277.712,
+        "percentOfNonIdleSamples": 8.3
+      },
+      {
+        "category": "batch hydration",
+        "sampledSelfMs": 38.946,
+        "percentOfNonIdleSamples": 1.16
+      }
+    ],
+    "topFunctions": [
+      {
+        "function": "(idle)",
+        "location": "",
+        "sampledSelfMs": 2770.295
+      },
+      {
+        "function": "(garbage collector)",
+        "location": "",
+        "sampledSelfMs": 293.769
+      },
+      {
+        "function": "dateFromFormat",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 251.498
+      },
+      {
+        "function": "deserialize",
+        "location": "lib/cjs/redis/serialization.cjs",
+        "sampledSelfMs": 227.51
+      },
+      {
+        "function": "<anonymous>",
+        "location": "lib/cjs/redis/adapter.cjs",
+        "sampledSelfMs": 143.05
+      },
+      {
+        "function": "writeUtf8String",
+        "location": "",
+        "sampledSelfMs": 131.157
+      },
+      {
+        "function": "set",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/validation/decorators.cjs",
+        "sampledSelfMs": 130.718
+      },
+      {
+        "function": "formatDate",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 107.939
+      },
+      {
+        "function": "build",
+        "location": "lib/cjs/redis/indexes.cjs",
+        "sampledSelfMs": 97.98
+      },
+      {
+        "function": "(program)",
+        "location": "",
+        "sampledSelfMs": 82.19
+      },
+      {
+        "function": "<anonymous>",
+        "location": "lib/cjs/redis/serialization.cjs",
+        "sampledSelfMs": 80.139
+      },
+      {
+        "function": "fromEnv",
+        "location": "node_modules/@decaf-ts/logging/lib/cjs/environment.cjs",
+        "sampledSelfMs": 72.323
+      },
+      {
+        "function": "<anonymous>",
+        "location": "<benchmark>/harness.cjs",
+        "sampledSelfMs": 62.583
+      },
+      {
+        "function": "getValueBySplitter",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 62.054
+      },
+      {
+        "function": "Symbol",
+        "location": "node_modules/@decaf-ts/decoration/lib/cjs/metadata/Metadata.cjs",
+        "sampledSelfMs": 61.868
+      },
+      {
+        "function": "get",
+        "location": "node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+        "sampledSelfMs": 60.644
+      },
+      {
+        "function": "fromModel",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/model/ModelRegistry.cjs",
+        "sampledSelfMs": 52.677
+      },
+      {
+        "function": "collect",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/overrides/overrides.cjs",
+        "sampledSelfMs": 52.661
+      },
+      {
+        "function": "wrapSafe",
+        "location": "node:internal/modules/cjs/loader",
+        "sampledSelfMs": 47.807
+      },
+      {
+        "function": "bindDateToString",
+        "location": "node_modules/@decaf-ts/decorator-validation/lib/cjs/utils/dates.cjs",
+        "sampledSelfMs": 46.18
+      },
+      {
+        "function": "flags",
+        "location": "node_modules/@decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+        "sampledSelfMs": 41.858
+      },
+      {
+        "function": "serialize",
+        "location": "lib/cjs/redis/serialization.cjs",
+        "sampledSelfMs": 39.836
+      },
+      {
+        "function": "<anonymous>",
+        "location": "lib/cjs/redis/hydration.cjs",
+        "sampledSelfMs": 37.883
+      },
+      {
+        "function": "context",
+        "location": "node_modules/@decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+        "sampledSelfMs": 37.587
+      },
+      {
+        "function": "raw",
+        "location": "lib/cjs/redis/adapter.cjs",
+        "sampledSelfMs": 32.926
+      }
+    ]
+  },
+  "benchmarkCorrection": "The initial profile retained child request contexts across samples. Both corrected-baseline and optimized latency reports reset child contexts outside each timed request.",
+  "optimizations": [
+    "Share hydration logging and column resolution per batch while retaining constructors and setters",
+    "Resolve sort types/directions once per query",
+    "Avoid sorting counts",
+    "Fetch the initial page and total count in one raw query, with legacy fallback for custom results lacking count metadata"
+  ]
+}
