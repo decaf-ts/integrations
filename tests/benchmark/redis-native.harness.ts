@@ -1,6 +1,9 @@
 import { deepStrictEqual } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { Session } from "node:inspector";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   BaseModel,
   Condition,
@@ -55,6 +58,9 @@ export interface RedisNativeBenchmarkOptions {
   payloadBytes: number;
   round?: number;
   prefix?: string;
+  operations?: string[];
+  operationProfileDir?: string;
+  operationCoverageDir?: string;
 }
 
 type Row = Pick<
@@ -103,6 +109,24 @@ function canonical(result: Result): unknown {
 export async function runRedisNativeBenchmark(
   options: RedisNativeBenchmarkOptions
 ) {
+  const operationNames = [
+    "read",
+    "count",
+    "equality",
+    "membership",
+    "due",
+    "pagination",
+  ];
+  if (
+    options.operations &&
+    (!options.operations.length ||
+      options.operations.some((name) => !operationNames.includes(name)))
+  )
+    throw new Error(`operations must select from ${operationNames.join(", ")}`);
+  if (options.operationProfileDir && options.operationCoverageDir)
+    throw new Error(
+      "Use separate runs for operation CPU profiling and coverage"
+    );
   for (const [key, value] of Object.entries({
     size: options.size,
     iterations: options.iterations,
@@ -117,6 +141,13 @@ export async function runRedisNativeBenchmark(
   const prefix = options.prefix ?? `{redis-native-${randomUUID()}}`;
   const adapter = new RedisAdapter({ url: options.url, prefix }, prefix);
   const timings = [];
+  let inspector: Session | undefined;
+  const post = (method: string, params: Record<string, unknown> = {}) =>
+    new Promise<any>((resolve, reject) => {
+      inspector!.post(method, params, (error, result) =>
+        error ? reject(error) : resolve(result)
+      );
+    });
   try {
     await adapter.initialize();
     const client = adapter.client;
@@ -349,12 +380,25 @@ export async function runRedisNativeBenchmark(
       },
     ];
     const variants: Variant[] = ["native", "adapter", "repository"];
+    if (options.operationProfileDir || options.operationCoverageDir) {
+      inspector = new Session();
+      inspector.connect();
+      await post("Profiler.enable");
+      if (options.operationProfileDir) {
+        mkdirSync(options.operationProfileDir, { recursive: true });
+        await post("Profiler.setSamplingInterval", { interval: 100 });
+      }
+      if (options.operationCoverageDir)
+        mkdirSync(options.operationCoverageDir, { recursive: true });
+    }
     // Every sample represents a separate request. Core appends child contexts
     // when entering repository operations; retaining all prior requests makes
     // later samples pay for an ever-growing context tree. Reset outside timing.
     const beginRequest = () => ctx.cache.put("childContexts", []);
     for (let caseIndex = 0; caseIndex < workloads.length; caseIndex++) {
       const workload = workloads[caseIndex];
+      if (options.operations && !options.operations.includes(workload.name))
+        continue;
       const offset = ((options.round ?? 0) + caseIndex) % variants.length;
       for (const variant of [
         ...variants.slice(offset),
@@ -408,13 +452,40 @@ export async function runRedisNativeBenchmark(
           await operation();
         }
         globalThis.gc?.();
+        if (options.operationProfileDir) await post("Profiler.start");
+        if (options.operationCoverageDir)
+          await post("Profiler.startPreciseCoverage", {
+            callCount: true,
+            detailed: false,
+          });
         const samplesMs: number[] = [];
         let last: Result = 0;
+        const cpuStart = process.cpuUsage();
         for (let i = 0; i < options.iterations; i++) {
           beginRequest();
           const start = performance.now();
           last = await operation();
           samplesMs.push(performance.now() - start);
+        }
+        const cpuUsage = process.cpuUsage(cpuStart);
+        const diagnosticName = `${options.size}-${options.round ?? 0}-${workload.name}-${variant}`;
+        if (options.operationProfileDir) {
+          const { profile } = await post("Profiler.stop");
+          writeFileSync(
+            join(options.operationProfileDir, `${diagnosticName}.cpuprofile`),
+            JSON.stringify(profile)
+          );
+        }
+        if (options.operationCoverageDir) {
+          const { result } = await post("Profiler.takePreciseCoverage");
+          await post("Profiler.stopPreciseCoverage");
+          writeFileSync(
+            join(
+              options.operationCoverageDir,
+              `${diagnosticName}.coverage.json`
+            ),
+            JSON.stringify(result)
+          );
         }
         deepStrictEqual(
           canonical(last),
@@ -436,6 +507,8 @@ export async function runRedisNativeBenchmark(
           p99Ms: percentile(0.99),
           meanMs: elapsed / options.iterations,
           sequentialOpsPerSec: (options.iterations * 1000) / elapsed,
+          cpuUserUsPerOperation: cpuUsage.user / options.iterations,
+          cpuSystemUsPerOperation: cpuUsage.system / options.iterations,
         });
       }
     }
@@ -451,10 +524,21 @@ export async function runRedisNativeBenchmark(
         .split("\n")
         .find((line) => line.startsWith("redis_version:"))
         ?.trim(),
-      verifiedOperations: workloads.map((workload) => workload.name),
+      verifiedOperations: workloads
+        .filter(
+          (workload) =>
+            !options.operations || options.operations.includes(workload.name)
+        )
+        .map((workload) => workload.name),
+      diagnostics: options.operationProfileDir
+        ? "operation CPU profiles"
+        : options.operationCoverageDir
+          ? "operation precise coverage"
+          : undefined,
       timings,
     };
   } finally {
+    inspector?.disconnect();
     const client = adapter.client;
     try {
       if (client.isOpen) {

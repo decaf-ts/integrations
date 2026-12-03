@@ -1,0 +1,391 @@
+{
+  "date": "2026-11-22T16:57:17.227Z",
+  "records": 10000,
+  "iterations": 300,
+  "warmup": 100,
+  "pairedRounds": 3,
+  "statistic": "Median of three per-process p50 latencies. Positive reductionPercent means lower latency. Per-pair outcomes and native control retained.",
+  "methodology": {
+    "runtime": "compiled CommonJS on Node; no Jest timing instrumentation",
+    "variants": [
+      "native",
+      "adapter",
+      "repository"
+    ],
+    "equivalent": "identical records, codec, connection, index Lua, command sequence, sorting, result fields and pagination counts",
+    "context": "Decaf paths reuse explicit context flags; child context trees reset outside timing for each simulated request; setup and backfill excluded",
+    "ordering": "variant block order rotates by operation and repetition",
+    "validation": "full domain results checked against independent fixtures before and after every block; Redis command sequences asserted before warmup",
+    "metadataLookup": "linked decoration Metadata.get implementation with resolved lookup caching",
+    "dateControl": "All other current linked modules and metadata caching identical. Legacy mode replaces only date utilities and validation decorators in benchmark child module loading; no production files modified.",
+    "pairing": "Three pairs; date implementation order alternates each pair. Each child uses round=0 case-specific variant order."
+  },
+  "baseline": {
+    "decoratorValidationGitRef": "e535b840bd0f6bde0c9894d434df412112cdddff",
+    "legacyDateUtilitySha256": "afba7b80124f9479a35e4b164364e254fb9393a8658bee9ae79e878aa16b5948",
+    "legacyDecoratorsSourceSha256": "0d8078e35f4f82d98beb744348a006390b5b7807c06c57bb315781238a2e7743",
+    "replacedModules": [
+      "decorator-validation/lib/cjs/utils/dates.cjs",
+      "decorator-validation/lib/cjs/validation/decorators.cjs"
+    ],
+    "hookValidation": "Each legacy benchmark child asserts that both legacy modules were actually loaded. Full fixture and command-sequence assertions passed in all runs."
+  },
+  "reports": {
+    "before": "redis-dates-legacy.json",
+    "after": "redis-dates-current.json"
+  },
+  "comparison": [
+    {
+      "operation": "read",
+      "adapter": {
+        "beforeP50Ms": 0.055234000000041306,
+        "afterP50Ms": 0.05115000000000691,
+        "reductionPercent": 7.3939964515177925,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.055234000000041306,
+            "afterP50Ms": 0.05040400000007139,
+            "reductionPercent": 8.744613824757042
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.04723799999999301,
+            "afterP50Ms": 0.05115000000000691,
+            "reductionPercent": -8.281468309442586
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.12174900000002253,
+            "afterP50Ms": 0.05422899999996389,
+            "reductionPercent": 55.45836105433815
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 0.19021599999996397,
+        "afterP50Ms": 0.17524600000001556,
+        "reductionPercent": 7.870000420548873,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.19021599999996397,
+            "afterP50Ms": 0.16724099999998998,
+            "reductionPercent": 12.078374058953155
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.18416799999999967,
+            "afterP50Ms": 0.17524600000001556,
+            "reductionPercent": 4.844489813639785
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.19669599999997445,
+            "afterP50Ms": 0.19435999999996056,
+            "reductionPercent": 1.187619473712831
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 0.04199800000003506,
+        "afterP50Ms": 0.03854499999999916,
+        "changePercent": -8.22182008674941
+      }
+    },
+    {
+      "operation": "count",
+      "adapter": {
+        "beforeP50Ms": 0.03963799999996809,
+        "afterP50Ms": 0.04545599999994465,
+        "reductionPercent": -14.67783440128474,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.0394139999999652,
+            "afterP50Ms": 0.0475379999999177,
+            "reductionPercent": -20.611965291418464
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.03963799999996809,
+            "afterP50Ms": 0.04545599999994465,
+            "reductionPercent": -14.67783440128474
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.04023800000004485,
+            "afterP50Ms": 0.04201399999999467,
+            "reductionPercent": -4.4137382572390305
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 0.09979500000008557,
+        "afterP50Ms": 0.10057999999992262,
+        "reductionPercent": -0.7866125555753056,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.09979500000008557,
+            "afterP50Ms": 0.1043650000000298,
+            "reductionPercent": -4.579387744817187
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.12328899999999976,
+            "afterP50Ms": 0.10057999999992262,
+            "reductionPercent": 18.419323702907143
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.09929999999997108,
+            "afterP50Ms": 0.09547399999996742,
+            "reductionPercent": 3.8529707955737957
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 0.027011000000015883,
+        "afterP50Ms": 0.02602999999999156,
+        "changePercent": -3.631853689325637
+      }
+    },
+    {
+      "operation": "equality",
+      "adapter": {
+        "beforeP50Ms": 0.37606899999991583,
+        "afterP50Ms": 0.2768379999999979,
+        "reductionPercent": 26.38638122257887,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.37606899999991583,
+            "afterP50Ms": 0.2695169999999507,
+            "reductionPercent": 28.333098447356463
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.39303399999994326,
+            "afterP50Ms": 0.2926709999999275,
+            "reductionPercent": 25.535449859307402
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.3474699999999302,
+            "afterP50Ms": 0.2768379999999979,
+            "reductionPercent": 20.327510288642614
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 0.5381810000000087,
+        "afterP50Ms": 0.5007469999998193,
+        "reductionPercent": 6.955652466398621,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.5668940000000475,
+            "afterP50Ms": 0.5017400000000407,
+            "reductionPercent": 11.493153922955857
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.516083999999978,
+            "afterP50Ms": 0.5007469999998193,
+            "reductionPercent": 2.9718030398460993
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.5381810000000087,
+            "afterP50Ms": 0.45828900000003614,
+            "reductionPercent": 14.84481986543027
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 0.1369489999999587,
+        "afterP50Ms": 0.14836399999990135,
+        "changePercent": 8.335219680279593
+      }
+    },
+    {
+      "operation": "membership",
+      "adapter": {
+        "beforeP50Ms": 0.7975360000000364,
+        "afterP50Ms": 0.6288449999999557,
+        "reductionPercent": 21.151521686804486,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.7975360000000364,
+            "afterP50Ms": 0.6477729999999156,
+            "reductionPercent": 18.778211892643593
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.7451100000000679,
+            "afterP50Ms": 0.6288449999999557,
+            "reductionPercent": 15.603736361087838
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.8236300000000938,
+            "afterP50Ms": 0.6008090000000266,
+            "reductionPercent": 27.053531318679724
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 0.9167769999999109,
+        "afterP50Ms": 0.752386000000115,
+        "reductionPercent": 17.93140534719041,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.924160000000029,
+            "afterP50Ms": 0.752386000000115,
+            "reductionPercent": 18.587041204976252
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.9167769999999109,
+            "afterP50Ms": 0.76552700000002,
+            "reductionPercent": 16.498014239003112
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.9089890000000196,
+            "afterP50Ms": 0.7308849999999438,
+            "reductionPercent": 19.593636446653584
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 0.2727180000001681,
+        "afterP50Ms": 0.27224299999988943,
+        "changePercent": -0.17417258863675622
+      }
+    },
+    {
+      "operation": "due",
+      "adapter": {
+        "beforeP50Ms": 2.6587770000001,
+        "afterP50Ms": 2.4314899999999398,
+        "reductionPercent": 8.54855446696552,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 2.6587770000001,
+            "afterP50Ms": 2.4314899999999398,
+            "reductionPercent": 8.54855446696552
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 2.7612049999997907,
+            "afterP50Ms": 2.341657999999825,
+            "reductionPercent": 15.194344498144751
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 2.6490929999999935,
+            "afterP50Ms": 2.4664410000000316,
+            "reductionPercent": 6.894888174932412
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 2.8494720000003326,
+        "afterP50Ms": 2.6024649999999383,
+        "reductionPercent": 8.668518237777578,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 2.862286000000495,
+            "afterP50Ms": 2.6024649999999383,
+            "reductionPercent": 9.077394781671423
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 2.8494720000003326,
+            "afterP50Ms": 2.6848509999999806,
+            "reductionPercent": 5.77724574939964
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 2.675189000000046,
+            "afterP50Ms": 2.5324070000001484,
+            "reductionPercent": 5.337267759395504
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 1.806692999999541,
+        "afterP50Ms": 1.9292289999993955,
+        "changePercent": 6.782336567412717
+      }
+    },
+    {
+      "operation": "pagination",
+      "adapter": {
+        "beforeP50Ms": 0.3240319999995336,
+        "afterP50Ms": 0.2708940000002258,
+        "reductionPercent": 16.398997629673694,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.36504899999999907,
+            "afterP50Ms": 0.2550179999998363,
+            "reductionPercent": 30.141433067934177
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.32314099999985046,
+            "afterP50Ms": 0.2708940000002258,
+            "reductionPercent": 16.168483726809303
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.3240319999995336,
+            "afterP50Ms": 0.4733540000006542,
+            "reductionPercent": -46.08248568083879
+          }
+        ]
+      },
+      "repository": {
+        "beforeP50Ms": 0.5537550000008196,
+        "afterP50Ms": 0.4956689999999071,
+        "reductionPercent": 10.48947639313893,
+        "pairs": [
+          {
+            "pair": 0,
+            "beforeP50Ms": 0.5537550000008196,
+            "afterP50Ms": 0.4956689999999071,
+            "reductionPercent": 10.48947639313893
+          },
+          {
+            "pair": 1,
+            "beforeP50Ms": 0.546038999999837,
+            "afterP50Ms": 0.49872899999991205,
+            "reductionPercent": 8.664216292231696
+          },
+          {
+            "pair": 2,
+            "beforeP50Ms": 0.5656510000007984,
+            "afterP50Ms": 0.4854529999993247,
+            "reductionPercent": 14.178000215921216
+          }
+        ]
+      },
+      "native": {
+        "beforeP50Ms": 0.14721000000008644,
+        "afterP50Ms": 0.14009100000021135,
+        "changePercent": -4.835948644705457
+      }
+    }
+  ],
+  "countFollowUp": {
+    "report": "redis-count-investigation.json",
+    "status": "Original 14.7% count slowdown not reproduced in matched CPU-pinned controls; do not attribute that historical delta to the date changes."
+  }
+}

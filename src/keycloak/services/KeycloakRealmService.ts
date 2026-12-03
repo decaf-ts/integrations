@@ -7,6 +7,7 @@ import {
 import { ContextualArgs, MaybeContextualArg } from "@decaf-ts/core";
 import { ClientBasedService } from "@decaf-ts/core";
 import type {
+  KeycloakProtocolMapper,
   KeycloakRealmConfig,
   KeycloakSetupConfig,
   KeycloakUser,
@@ -29,9 +30,9 @@ export class KeycloakRealmService extends ClientBasedService<
   async initialize(
     ...args: MaybeContextualArg<any>
   ): Promise<{ config: KeycloakSetupConfig; client: AxiosInstance }> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "initialize", true)
-    ).for(this.initialize);
+    const { ctxArgs } = (await this.logCtx(args, "initialize", true)).for(
+      this.initialize
+    );
     const config = ctxArgs[0] as KeycloakSetupConfig;
     this._config = config;
     const client = this.createHttpClient(config);
@@ -44,9 +45,10 @@ export class KeycloakRealmService extends ClientBasedService<
     payload: Partial<KeycloakRealmConfig> | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "createRealm", true)
-    ).for(this.createRealm);
+    const { ctxArgs } = (await this.logCtx(args, "createRealm", true)).for(
+      this.createRealm
+    );
+    const { clientRoles, ...realmPayload } = payload ?? {};
     const adminAccessToken = await this.getAccessToken(
       this.config.adminApiUser!,
       ...ctxArgs
@@ -55,8 +57,80 @@ export class KeycloakRealmService extends ClientBasedService<
       "POST",
       `/admin/realms`,
       adminAccessToken,
-      { realm: realmName, enabled: true, ...payload },
+      { realm: realmName, enabled: true, ...realmPayload },
       201,
+      {},
+      ...ctxArgs
+    );
+    if (clientRoles) {
+      await this.setClientRoles(
+        realmPayload.realm ?? realmName,
+        clientRoles,
+        ...ctxArgs
+      );
+    }
+  }
+
+  /** Merges the supplied string settings into the existing client roles mapper. */
+  async setClientRoles(
+    realmName: string,
+    config: Record<string, string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { ctxArgs } = (await this.logCtx(args, "setClientRoles", true)).for(
+      this.setClientRoles
+    );
+    const adminAccessToken = await this.getAccessToken(
+      this.config.adminApiUser!,
+      ...ctxArgs
+    );
+    const basePath = `/admin/realms/${encodeURIComponent(realmName)}/client-scopes`;
+    const scopesResponse = await this.request(
+      "GET",
+      basePath,
+      adminAccessToken,
+      undefined,
+      200,
+      {},
+      ...ctxArgs
+    );
+    const scopes =
+      parseJsonBody<Array<{ id: string; name: string }>>(scopesResponse.data) ??
+      [];
+    const rolesScope = scopes.find((scope) => scope.name === "roles");
+    if (!rolesScope) throw new NotFoundError("Roles client scope not found");
+
+    const mapperPath = `${basePath}/${encodeURIComponent(rolesScope.id)}/protocol-mappers/models`;
+    const mappersResponse = await this.request(
+      "GET",
+      mapperPath,
+      adminAccessToken,
+      undefined,
+      200,
+      {},
+      ...ctxArgs
+    );
+    const mappers =
+      parseJsonBody<KeycloakProtocolMapper[]>(mappersResponse.data) ?? [];
+    const mapper = mappers.find(
+      (candidate) =>
+        candidate.name === "client roles" &&
+        candidate.protocolMapper === "oidc-usermodel-client-role-mapper"
+    );
+    if (!mapper) throw new NotFoundError("Client roles mapper not found");
+
+    await this.request(
+      "PUT",
+      `${mapperPath}/${encodeURIComponent(mapper.id)}`,
+      adminAccessToken,
+      {
+        ...mapper,
+        config: {
+          ...mapper.config,
+          ...config,
+        },
+      },
+      204,
       {},
       ...ctxArgs
     );
@@ -67,9 +141,9 @@ export class KeycloakRealmService extends ClientBasedService<
     payload: Partial<KeycloakRealmConfig>,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "updateRealm", true)
-    ).for(this.updateRealm);
+    const { ctxArgs } = (await this.logCtx(args, "updateRealm", true)).for(
+      this.updateRealm
+    );
     const adminAccessToken = await this.getAccessToken(
       this.config.adminApiUser!,
       ...ctxArgs
@@ -94,9 +168,9 @@ export class KeycloakRealmService extends ClientBasedService<
     realmName: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "deleteRealm", true)
-    ).for(this.deleteRealm);
+    const { ctxArgs } = (await this.logCtx(args, "deleteRealm", true)).for(
+      this.deleteRealm
+    );
     const adminAccessToken = await this.getAccessToken(
       this.config.adminApiUser!,
       ...ctxArgs
@@ -117,10 +191,14 @@ export class KeycloakRealmService extends ClientBasedService<
     payload: Partial<KeycloakRealmConfig> | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "addRealm", true)
-    ).for(this.addRealm);
-    await this.createRealm(realmName, payload, ...ctxArgs);
+    const { ctxArgs } = (await this.logCtx(args, "addRealm", true)).for(
+      this.addRealm
+    );
+    await this.createRealm(
+      realmName,
+      { clientRoles: this.config.clientRoles, ...payload },
+      ...ctxArgs
+    );
   }
 
   async editRealm(
@@ -128,9 +206,9 @@ export class KeycloakRealmService extends ClientBasedService<
     payload: Partial<KeycloakRealmConfig>,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "editRealm", true)
-    ).for(this.editRealm);
+    const { ctxArgs } = (await this.logCtx(args, "editRealm", true)).for(
+      this.editRealm
+    );
     await this.updateRealm(realmName, payload, ...ctxArgs);
   }
 
@@ -138,9 +216,9 @@ export class KeycloakRealmService extends ClientBasedService<
     realmName: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "removeRealm", true)
-    ).for(this.removeRealm);
+    const { ctxArgs } = (await this.logCtx(args, "removeRealm", true)).for(
+      this.removeRealm
+    );
     await this.deleteRealm(realmName, ...ctxArgs);
   }
 
@@ -148,9 +226,9 @@ export class KeycloakRealmService extends ClientBasedService<
     realmName: string,
     ...args: MaybeContextualArg<any>
   ): Promise<KeycloakRealmRepresentation> {
-    const { ctxArgs } = (
-      await this.logCtx(args, "getRealm", true)
-    ).for(this.getRealm);
+    const { ctxArgs } = (await this.logCtx(args, "getRealm", true)).for(
+      this.getRealm
+    );
     const adminAccessToken = await this.getAccessToken(
       this.config.adminApiUser!,
       ...ctxArgs
@@ -164,7 +242,7 @@ export class KeycloakRealmService extends ClientBasedService<
       headers: { "Content-Type": "application/json" },
       validateStatus: () => true,
       httpsAgent: new https.Agent({
-        rejectUnauthorized: (resolveKeycloakIsProduction(this.config as any)),
+        rejectUnauthorized: resolveKeycloakIsProduction(this.config as any),
       }),
     });
   }
@@ -239,7 +317,7 @@ export class KeycloakRealmService extends ClientBasedService<
           : {}),
       },
       httpsAgent: new https.Agent({
-        rejectUnauthorized: (resolveKeycloakIsProduction(this.config as any)),
+        rejectUnauthorized: resolveKeycloakIsProduction(this.config as any),
       }),
       validateStatus: () => true,
     });
@@ -275,11 +353,19 @@ export class KeycloakRealmService extends ClientBasedService<
       return new NotFoundError(message);
     }
 
-    if (lowerMessage.includes("already exists") || lowerMessage.includes("conflict") || lowerMessage.includes("409")) {
+    if (
+      lowerMessage.includes("already exists") ||
+      lowerMessage.includes("conflict") ||
+      lowerMessage.includes("409")
+    ) {
       return new ConflictError(message);
     }
 
-    if (lowerMessage.includes("invalid") || lowerMessage.includes("bad request") || lowerMessage.includes("400")) {
+    if (
+      lowerMessage.includes("invalid") ||
+      lowerMessage.includes("bad request") ||
+      lowerMessage.includes("400")
+    ) {
       return new BadRequestError(message);
     }
 
@@ -293,5 +379,4 @@ export class KeycloakRealmService extends ClientBasedService<
 
     return new InternalError(message);
   }
-
 }

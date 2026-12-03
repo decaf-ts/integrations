@@ -1,0 +1,2099 @@
+{
+  "date": "2026-11-22T17:31:35.739Z",
+  "node": "v24.16.0",
+  "cpu": "Intel(R) Core(TM) i9-14900HX",
+  "cpuAffinity": "4",
+  "baselineRef": "e535b840bd0f6bde0c9894d434df412112cdddff",
+  "sourceSha256": {
+    "legacy/src/utils/dates.ts": "7325f590b698ef0382b307fff7277cfa9b8757f663305d2e1f644b88cdfd7b56",
+    "legacy/src/validation/decorators.ts": "0d8078e35f4f82d98beb744348a006390b5b7807c06c57bb315781238a2e7743",
+    "current/src/utils/dates.ts": "535709260d9165140fc33bc60a7439da4446964d61ad1a7d11662cfbb478be06",
+    "current/src/validation/decorators.ts": "c2049ccc035b2b593bcbb0e801fe3014aa77f0b172d0a212905769f29ba99d18"
+  },
+  "size": 10000,
+  "iterations": 300,
+  "warmup": 100,
+  "rounds": 6,
+  "operations": [
+    "read",
+    "count"
+  ],
+  "variantOrder": "fixed",
+  "methodology": "Count-focused matched-source compilation/loading; legacy/current differ only in the two date modules. Plain A/B run identical built production code as a noise control; matched-current/plain A checks loader effects. Process condition order rotates; native/adapter/repository block order follows variantOrder. Optional preceding operations reproduce earlier warmup history. Medians of per-process p50 (middle values averaged for even rounds). Raw sample hashes and distribution summaries retained. Positive changePercent means slower. CPU affinity must be set externally; all child processes inherit it. No production files replaced.",
+  "summary": [
+    {
+      "label": "legacy",
+      "nativeP50Ms": 0.025511499999993248,
+      "adapterP50Ms": 0.04130700000007437,
+      "repositoryP50Ms": 0.09883800000011433
+    },
+    {
+      "label": "current",
+      "nativeP50Ms": 0.025723499999912747,
+      "adapterP50Ms": 0.041065500000001975,
+      "repositoryP50Ms": 0.09894999999994525
+    },
+    {
+      "label": "plainA",
+      "nativeP50Ms": 0.02548249999995278,
+      "adapterP50Ms": 0.04087150000003703,
+      "repositoryP50Ms": 0.1037024999999403
+    },
+    {
+      "label": "plainB",
+      "nativeP50Ms": 0.02591199999994842,
+      "adapterP50Ms": 0.040699999999958436,
+      "repositoryP50Ms": 0.09637000000009266
+    }
+  ],
+  "comparisons": [
+    {
+      "before": "legacy",
+      "after": "current",
+      "variants": [
+        {
+          "variant": "native",
+          "beforeP50Ms": 0.025511499999993248,
+          "afterP50Ms": 0.025723499999912747,
+          "changePercent": 0.8309977849971784,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.025486999999884574,
+              "afterP50Ms": 0.025630999999975757,
+              "changePercent": 0.5649939188285602
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.025479000000132146,
+              "afterP50Ms": 0.025558999999930165,
+              "changePercent": 0.3139840645143277
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.02553600000010192,
+              "afterP50Ms": 0.025815999999849737,
+              "changePercent": 1.0964912270782445
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.02515199999993456,
+              "afterP50Ms": 0.025523000000021057,
+              "changePercent": 1.4750318069635115
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.025775999999950727,
+              "afterP50Ms": 0.02624100000002727,
+              "changePercent": 1.80400372469518
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.046034000000190645,
+              "afterP50Ms": 0.025982999999996537,
+              "changePercent": -43.556936177849124
+            }
+          ]
+        },
+        {
+          "variant": "adapter",
+          "beforeP50Ms": 0.04130700000007437,
+          "afterP50Ms": 0.041065500000001975,
+          "changePercent": -0.5846466702301267,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.04344100000002982,
+              "afterP50Ms": 0.040493999999966945,
+              "changePercent": -6.783913814278786
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.04105200000003606,
+              "afterP50Ms": 0.04081100000007609,
+              "changePercent": -0.5870603136503894
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.041562000000112675,
+              "afterP50Ms": 0.043155999999953565,
+              "changePercent": 3.8352341076862695
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.040545000000065556,
+              "afterP50Ms": 0.04080599999997503,
+              "changePercent": 0.6437291895648123
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.040727999999944586,
+              "afterP50Ms": 0.04139500000007956,
+              "changePercent": 1.6376939700841753
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.053734999999960564,
+              "afterP50Ms": 0.04131999999992786,
+              "changePercent": -23.104122080658453
+            }
+          ]
+        },
+        {
+          "variant": "repository",
+          "beforeP50Ms": 0.09883800000011433,
+          "afterP50Ms": 0.09894999999994525,
+          "changePercent": 0.11331674035368611,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.10191400000007889,
+              "afterP50Ms": 0.1049239999999827,
+              "changePercent": 2.9534705731317334
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.0994660000001204,
+              "afterP50Ms": 0.09776299999998628,
+              "changePercent": -1.7121428429132224
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.09654199999999946,
+              "afterP50Ms": 0.10126500000001215,
+              "changePercent": 4.892171282978097
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.0957589999998163,
+              "afterP50Ms": 0.10013699999990422,
+              "changePercent": 4.571894025727419
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.09821000000010827,
+              "afterP50Ms": 0.0972910000000411,
+              "changePercent": -0.9357499237003908
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.29990399999996953,
+              "afterP50Ms": 0.09760000000005675,
+              "changePercent": -67.45625266749803
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "before": "plainA",
+      "after": "plainB",
+      "variants": [
+        {
+          "variant": "native",
+          "beforeP50Ms": 0.02548249999995278,
+          "afterP50Ms": 0.02591199999994842,
+          "changePercent": 1.6854704208630888,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.026226999999835243,
+              "afterP50Ms": 0.026086999999961336,
+              "changePercent": -0.5338010442474839
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.025513999999930093,
+              "afterP50Ms": 0.025304000000005544,
+              "changePercent": -0.8230775257706546
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.025208000000020547,
+              "afterP50Ms": 0.025832999999920503,
+              "changePercent": 2.47937162765568
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.02525900000000547,
+              "afterP50Ms": 0.025294000000030792,
+              "changePercent": 0.1385644721695778
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.027837999999974272,
+              "afterP50Ms": 0.02599099999997634,
+              "changePercent": -6.6348157195187945
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.025450999999975465,
+              "afterP50Ms": 0.02769100000000435,
+              "changePercent": 8.801225885155972
+            }
+          ]
+        },
+        {
+          "variant": "adapter",
+          "beforeP50Ms": 0.04087150000003703,
+          "afterP50Ms": 0.040699999999958436,
+          "changePercent": -0.41960779535480386,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.04089400000009391,
+              "afterP50Ms": 0.04138299999999617,
+              "changePercent": 1.1957744409965665
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.04059499999993932,
+              "afterP50Ms": 0.040705000000002656,
+              "changePercent": 0.27096933135484225
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.04084899999998015,
+              "afterP50Ms": 0.04042200000003504,
+              "changePercent": -1.0453132266281084
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.04092500000001564,
+              "afterP50Ms": 0.040415000000052714,
+              "changePercent": -1.2461820402265955
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.041670999999951164,
+              "afterP50Ms": 0.040694999999914216,
+              "changePercent": -2.3421564158241703
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.04067299999996976,
+              "afterP50Ms": 0.04078499999991436,
+              "changePercent": 0.2753669509126144
+            }
+          ]
+        },
+        {
+          "variant": "repository",
+          "beforeP50Ms": 0.1037024999999403,
+          "afterP50Ms": 0.09637000000009266,
+          "changePercent": -7.07070707056422,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.11821299999996882,
+              "afterP50Ms": 0.09566000000017993,
+              "changePercent": -19.07827396292695
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.10273400000005495,
+              "afterP50Ms": 0.0955140000000938,
+              "changePercent": -7.0278583525972715
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.09878499999990709,
+              "afterP50Ms": 0.09703400000012152,
+              "changePercent": -1.7725363160269403
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.09529399999996713,
+              "afterP50Ms": 0.09680300000013631,
+              "changePercent": 1.5835204736601494
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.11784800000009454,
+              "afterP50Ms": 0.09593700000004901,
+              "changePercent": -18.592593849728424
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.10467099999982565,
+              "afterP50Ms": 0.114165999999841,
+              "changePercent": 9.07128048841721
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "before": "current",
+      "after": "plainA",
+      "variants": [
+        {
+          "variant": "native",
+          "beforeP50Ms": 0.025723499999912747,
+          "afterP50Ms": 0.02548249999995278,
+          "changePercent": -0.9368865044056429,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.025630999999975757,
+              "afterP50Ms": 0.026226999999835243,
+              "changePercent": 2.3253091953495675
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.025558999999930165,
+              "afterP50Ms": 0.025513999999930093,
+              "changePercent": -0.17606322626156912
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.025815999999849737,
+              "afterP50Ms": 0.025208000000020547,
+              "changePercent": -2.355128601769163
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.025523000000021057,
+              "afterP50Ms": 0.02525900000000547,
+              "changePercent": -1.0343611645001305
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.02624100000002727,
+              "afterP50Ms": 0.027837999999974272,
+              "changePercent": 6.085896116555545
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.025982999999996537,
+              "afterP50Ms": 0.025450999999975465,
+              "changePercent": -2.0474925913910758
+            }
+          ]
+        },
+        {
+          "variant": "adapter",
+          "beforeP50Ms": 0.041065500000001975,
+          "afterP50Ms": 0.04087150000003703,
+          "changePercent": -0.4724160182268178,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.040493999999966945,
+              "afterP50Ms": 0.04089400000009391,
+              "changePercent": 0.987800662140792
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.04081100000007609,
+              "afterP50Ms": 0.04059499999993932,
+              "changePercent": -0.5292690699477354
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.043155999999953565,
+              "afterP50Ms": 0.04084899999998015,
+              "changePercent": -5.345722495078076
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.04080599999997503,
+              "afterP50Ms": 0.04092500000001564,
+              "changePercent": 0.2916237809162503
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.04139500000007956,
+              "afterP50Ms": 0.041670999999951164,
+              "changePercent": 0.6667471913783585
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.04131999999992786,
+              "afterP50Ms": 0.04067299999996976,
+              "changePercent": -1.565827686251764
+            }
+          ]
+        },
+        {
+          "variant": "repository",
+          "beforeP50Ms": 0.09894999999994525,
+          "afterP50Ms": 0.1037024999999403,
+          "changePercent": 4.802930773115399,
+          "pairs": [
+            {
+              "round": 0,
+              "beforeP50Ms": 0.1049239999999827,
+              "afterP50Ms": 0.11821299999996882,
+              "changePercent": 12.665357782764964
+            },
+            {
+              "round": 1,
+              "beforeP50Ms": 0.09776299999998628,
+              "afterP50Ms": 0.10273400000005495,
+              "changePercent": 5.084745762782816
+            },
+            {
+              "round": 2,
+              "beforeP50Ms": 0.10126500000001215,
+              "afterP50Ms": 0.09878499999990709,
+              "changePercent": -2.449019898390137
+            },
+            {
+              "round": 3,
+              "beforeP50Ms": 0.10013699999990422,
+              "afterP50Ms": 0.09529399999996713,
+              "changePercent": -4.83637416733248
+            },
+            {
+              "round": 4,
+              "beforeP50Ms": 0.0972910000000411,
+              "afterP50Ms": 0.11784800000009454,
+              "changePercent": 21.129395319243073
+            },
+            {
+              "round": 5,
+              "beforeP50Ms": 0.09760000000005675,
+              "afterP50Ms": 0.10467099999982565,
+              "changePercent": 7.244877048939324
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "round": 0,
+      "label": "legacy",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025486999999884574,
+        "adapterP50Ms": 0.04344100000002982,
+        "repositoryP50Ms": 0.10191400000007889,
+        "adapterOverheadUs": 17.954000000145243,
+        "repositoryOverheadUs": 76.42700000019431,
+        "repositoryToNativeRatio": 3.9986659866025986
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04344100000002982,
+          "p95Ms": 0.06027899999980946,
+          "p99Ms": 0.2890500000000884,
+          "meanMs": 0.05572743999999678,
+          "sequentialOpsPerSec": 17944.48121069365,
+          "cpuUserUsPerOperation": 41.766666666666666,
+          "cpuSystemUsPerOperation": 0.22,
+          "sampleCount": 300,
+          "samplesSha256": "7e8d539c9c8abe082188afdc3a9ff499ccacee38a5739fc1ec9aa1218aa9a598"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.10191400000007889,
+          "p95Ms": 0.42839299999991454,
+          "p99Ms": 0.9111159999999927,
+          "meanMs": 0.14758132333333,
+          "sequentialOpsPerSec": 6775.925146987474,
+          "cpuUserUsPerOperation": 118.32333333333334,
+          "cpuSystemUsPerOperation": 6.423333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "4e4256e37743968ad1e07fc12df38c5e97b5cd95d045d5f7333ae42379bd366f"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025486999999884574,
+          "p95Ms": 0.030661000000009153,
+          "p99Ms": 0.1344209999999748,
+          "meanMs": 0.03510710333333236,
+          "sequentialOpsPerSec": 28484.26401076936,
+          "cpuUserUsPerOperation": 17.593333333333334,
+          "cpuSystemUsPerOperation": 6.426666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "0f7b22a7a0dd76f662bef75330dbc9cc3fd49fbec79a99d6acf3dd8853eaf596"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "label": "current",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025630999999975757,
+        "adapterP50Ms": 0.040493999999966945,
+        "repositoryP50Ms": 0.1049239999999827,
+        "adapterOverheadUs": 14.862999999991189,
+        "repositoryOverheadUs": 79.29300000000694,
+        "repositoryToNativeRatio": 4.0936366119184555
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040493999999966945,
+          "p95Ms": 0.06253099999992173,
+          "p99Ms": 0.23360999999999876,
+          "meanMs": 0.053047693333333354,
+          "sequentialOpsPerSec": 18850.96103456084,
+          "cpuUserUsPerOperation": 25.983333333333334,
+          "cpuSystemUsPerOperation": 16.046666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "e8619aa299a14238387c193865d6ad34db5955787381013324f538c5c04c12dd"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.1049239999999827,
+          "p95Ms": 0.3873190000001614,
+          "p99Ms": 0.9817760000000817,
+          "meanMs": 0.14893934666666914,
+          "sequentialOpsPerSec": 6714.142517611756,
+          "cpuUserUsPerOperation": 117.57,
+          "cpuSystemUsPerOperation": 6.363333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "5462e2f4cfdf83c0e050ec2e8320261ae4ce42ca59ea211e828e1fa66d24fefe"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025630999999975757,
+          "p95Ms": 0.0298769999999422,
+          "p99Ms": 0.04448200000001634,
+          "meanMs": 0.03146872333333325,
+          "sequentialOpsPerSec": 31777.58402867109,
+          "cpuUserUsPerOperation": 13.93,
+          "cpuSystemUsPerOperation": 6.456666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "04bf24c455a5b5910f944ccfa3c11aaf1c23b7d7b7eec8cb6b8f7aa72045b5eb"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "label": "plainA",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.026226999999835243,
+        "adapterP50Ms": 0.04089400000009391,
+        "repositoryP50Ms": 0.11821299999996882,
+        "adapterOverheadUs": 14.667000000258668,
+        "repositoryOverheadUs": 91.98600000013357,
+        "repositoryToNativeRatio": 4.507301635746042
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04089400000009391,
+          "p95Ms": 0.06677000000001954,
+          "p99Ms": 0.3210359999999355,
+          "meanMs": 0.0639412499999988,
+          "sequentialOpsPerSec": 15639.356440482768,
+          "cpuUserUsPerOperation": 39.23,
+          "cpuSystemUsPerOperation": 13.26,
+          "sampleCount": 300,
+          "samplesSha256": "d28c72add9b71dce78b756bc161fd6a7f9eda023e7c3572b5858e792db189064"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.11821299999996882,
+          "p95Ms": 0.4076029999998809,
+          "p99Ms": 0.8552509999999529,
+          "meanMs": 0.16531354999999848,
+          "sequentialOpsPerSec": 6049.110916800281,
+          "cpuUserUsPerOperation": 123.91333333333333,
+          "cpuSystemUsPerOperation": 9.666666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "7ba2a3c539e127ba6a2c4d5f25a4d6c750c93f9faae1a62d7f10d7e31469280a"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.026226999999835243,
+          "p95Ms": 0.030298999999786247,
+          "p99Ms": 0.11547600000017155,
+          "meanMs": 0.0335774966666736,
+          "sequentialOpsPerSec": 29781.85092018852,
+          "cpuUserUsPerOperation": 12.673333333333334,
+          "cpuSystemUsPerOperation": 9.86,
+          "sampleCount": 300,
+          "samplesSha256": "0b22c72b15ea46665c5f1bb48ebd2f02c818ddc3cb9ec6bba3b6f5db067e3025"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "label": "plainB",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.026086999999961336,
+        "adapterP50Ms": 0.04138299999999617,
+        "repositoryP50Ms": 0.09566000000017993,
+        "adapterOverheadUs": 15.296000000034837,
+        "repositoryOverheadUs": 69.5730000002186,
+        "repositoryToNativeRatio": 3.666960555078074
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04138299999999617,
+          "p95Ms": 0.05271600000003218,
+          "p99Ms": 0.22793699999999717,
+          "meanMs": 0.04779265000000047,
+          "sequentialOpsPerSec": 20923.71944221528,
+          "cpuUserUsPerOperation": 27.323333333333334,
+          "cpuSystemUsPerOperation": 9.316666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "180c1b5546d8d80ebf452d99cd92ec3e2672d1db81ebcc7c3051987710d7212e"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09566000000017993,
+          "p95Ms": 0.2754529999999704,
+          "p99Ms": 0.7258199999999988,
+          "meanMs": 0.12577338000000432,
+          "sequentialOpsPerSec": 7950.808032669278,
+          "cpuUserUsPerOperation": 97.66333333333333,
+          "cpuSystemUsPerOperation": 16.39,
+          "sampleCount": 300,
+          "samplesSha256": "ab36a887c27e77ae8e3705f7223cbae6475dfaa74ca2e5dae126e7106577a884"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.026086999999961336,
+          "p95Ms": 0.03444899999999507,
+          "p99Ms": 0.6851850000000468,
+          "meanMs": 0.043478836666666514,
+          "sequentialOpsPerSec": 22999.695407367235,
+          "cpuUserUsPerOperation": 21.45,
+          "cpuSystemUsPerOperation": 4.26,
+          "sampleCount": 300,
+          "samplesSha256": "c2ea34c63882dc2882f91801205120b07ba45e21c8479eec0ba4147acd697c48"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "label": "current",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025558999999930165,
+        "adapterP50Ms": 0.04081100000007609,
+        "repositoryP50Ms": 0.09776299999998628,
+        "adapterOverheadUs": 15.252000000145927,
+        "repositoryOverheadUs": 72.20400000005611,
+        "repositoryToNativeRatio": 3.8249931531066705
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04081100000007609,
+          "p95Ms": 0.06886599999995724,
+          "p99Ms": 0.6126980000000231,
+          "meanMs": 0.05500783333332985,
+          "sequentialOpsPerSec": 18179.22901889846,
+          "cpuUserUsPerOperation": 37.29666666666667,
+          "cpuSystemUsPerOperation": 3.4233333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "b48e5864cfb89909c8643b59b65214440d55c2027354cdacb2c7c428252d67bb"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09776299999998628,
+          "p95Ms": 0.345307000000048,
+          "p99Ms": 0.8227210000000014,
+          "meanMs": 0.13403227666666603,
+          "sequentialOpsPerSec": 7460.889457895039,
+          "cpuUserUsPerOperation": 110.48,
+          "cpuSystemUsPerOperation": 5.906666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "53e1da1713609905d83d799ea30b2dd85c708bcb09a6ec8409ea9450a1737584"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025558999999930165,
+          "p95Ms": 0.029929999999922074,
+          "p99Ms": 0.0637410000001637,
+          "meanMs": 0.031977893333332,
+          "sequentialOpsPerSec": 31271.60346606244,
+          "cpuUserUsPerOperation": 8.003333333333334,
+          "cpuSystemUsPerOperation": 10.55,
+          "sampleCount": 300,
+          "samplesSha256": "b843228abad87535c92005012192da366615e1b075f9602bb0a6599e4d4758e2"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "label": "plainA",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025513999999930093,
+        "adapterP50Ms": 0.04059499999993932,
+        "repositoryP50Ms": 0.10273400000005495,
+        "adapterOverheadUs": 15.081000000009226,
+        "repositoryOverheadUs": 77.22000000012486,
+        "repositoryToNativeRatio": 4.026573645854685
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04059499999993932,
+          "p95Ms": 0.0670709999999417,
+          "p99Ms": 0.2329819999999927,
+          "meanMs": 0.050347436666663345,
+          "sequentialOpsPerSec": 19861.984367163066,
+          "cpuUserUsPerOperation": 34.98,
+          "cpuSystemUsPerOperation": 3.1233333333333335,
+          "sampleCount": 300,
+          "samplesSha256": "b32cbe34e929bf770cf31b06e8fe98e7200fab3974a5a1fda8169e1b3d945293"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.10273400000005495,
+          "p95Ms": 0.44062799999983326,
+          "p99Ms": 0.8275589999998374,
+          "meanMs": 0.1499642599999993,
+          "sequentialOpsPerSec": 6668.255489674705,
+          "cpuUserUsPerOperation": 118.17666666666666,
+          "cpuSystemUsPerOperation": 3.53,
+          "sampleCount": 300,
+          "samplesSha256": "e889d495d7b281d133d704bca4159674bd5d7e2dfe61f0b0e0d2a35ad1c833ca"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025513999999930093,
+          "p95Ms": 0.04014299999994364,
+          "p99Ms": 0.45371499999987464,
+          "meanMs": 0.03953829333332881,
+          "sequentialOpsPerSec": 25291.936391120093,
+          "cpuUserUsPerOperation": 27.913333333333334,
+          "cpuSystemUsPerOperation": 0.15,
+          "sampleCount": 300,
+          "samplesSha256": "e0049a61e86372bdd4ad42d2b3c58e4ab4cadf40565bf85b82fcb7d3d49b0721"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "label": "plainB",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025304000000005544,
+        "adapterP50Ms": 0.040705000000002656,
+        "repositoryP50Ms": 0.0955140000000938,
+        "adapterOverheadUs": 15.400999999997111,
+        "repositoryOverheadUs": 70.21000000008826,
+        "repositoryToNativeRatio": 3.77466013278821
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040705000000002656,
+          "p95Ms": 0.06402400000001762,
+          "p99Ms": 0.1937679999999773,
+          "meanMs": 0.05791534333332758,
+          "sequentialOpsPerSec": 17266.58157311737,
+          "cpuUserUsPerOperation": 42.46,
+          "cpuSystemUsPerOperation": 4.62,
+          "sampleCount": 300,
+          "samplesSha256": "a48d809cd0697cddf88e244653452a02814265e75fba72d2c1dce5c83e64c7ac"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.0955140000000938,
+          "p95Ms": 0.28554799999983516,
+          "p99Ms": 0.7935600000000704,
+          "meanMs": 0.12912083333333083,
+          "sequentialOpsPerSec": 7744.683597405682,
+          "cpuUserUsPerOperation": 93.11666666666666,
+          "cpuSystemUsPerOperation": 22.94333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "2f1c18c42431de28faeecebee41e0716d5001d4e38fd4b1d7f7851999edc07c7"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025304000000005544,
+          "p95Ms": 0.030695000000150685,
+          "p99Ms": 0.47613000000001193,
+          "meanMs": 0.03674174333334046,
+          "sequentialOpsPerSec": 27216.999229662917,
+          "cpuUserUsPerOperation": 12.043333333333333,
+          "cpuSystemUsPerOperation": 13.24,
+          "sampleCount": 300,
+          "samplesSha256": "6600b39ec60faef3b4ff8d1bb376d30c150ea503cbcebc1bba2cb3e63d0d0f30"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "label": "legacy",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025479000000132146,
+        "adapterP50Ms": 0.04105200000003606,
+        "repositoryP50Ms": 0.0994660000001204,
+        "adapterOverheadUs": 15.572999999903914,
+        "repositoryOverheadUs": 73.98699999998826,
+        "repositoryToNativeRatio": 3.9038423799836934
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04105200000003606,
+          "p95Ms": 0.05347300000005362,
+          "p99Ms": 0.2274690000000419,
+          "meanMs": 0.062436846666665054,
+          "sequentialOpsPerSec": 16016.183606112487,
+          "cpuUserUsPerOperation": 34.71666666666667,
+          "cpuSystemUsPerOperation": 16.44333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "6b4834c52f98a66803d815f9b89e3857079e8e651c899f2c454c36c3cfb41340"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.0994660000001204,
+          "p95Ms": 0.29531699999984085,
+          "p99Ms": 0.7939979999998741,
+          "meanMs": 0.13334718666666578,
+          "sequentialOpsPerSec": 7499.220830955713,
+          "cpuUserUsPerOperation": 106.94,
+          "cpuSystemUsPerOperation": 11.156666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "99270f89edb1e25f588c7dc9984f4d59576387a570906669a73945260b7e921e"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025479000000132146,
+          "p95Ms": 0.028021000000080676,
+          "p99Ms": 0.04345200000011573,
+          "meanMs": 0.029354639999993045,
+          "sequentialOpsPerSec": 34066.164667672194,
+          "cpuUserUsPerOperation": 18.14666666666667,
+          "cpuSystemUsPerOperation": 0,
+          "sampleCount": 300,
+          "samplesSha256": "173f74845b8b17f8e9b2c1373788866c9c15b89612af100c6e1eb999d86bb246"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "label": "plainA",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025208000000020547,
+        "adapterP50Ms": 0.04084899999998015,
+        "repositoryP50Ms": 0.09878499999990709,
+        "adapterOverheadUs": 15.640999999959604,
+        "repositoryOverheadUs": 73.57699999988654,
+        "repositoryToNativeRatio": 3.918795620431076
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04084899999998015,
+          "p95Ms": 0.06403399999999237,
+          "p99Ms": 0.2761639999999943,
+          "meanMs": 0.053601456666666915,
+          "sequentialOpsPerSec": 18656.20940525426,
+          "cpuUserUsPerOperation": 39.33,
+          "cpuSystemUsPerOperation": 2.796666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "6a6a43c692d2b6171e63a206d2ad7894b717f776b3ef9a1431d44ecc56983eca"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09878499999990709,
+          "p95Ms": 0.33514900000000125,
+          "p99Ms": 0.7819849999998496,
+          "meanMs": 0.13753005333333476,
+          "sequentialOpsPerSec": 7271.138022293039,
+          "cpuUserUsPerOperation": 109.43333333333334,
+          "cpuSystemUsPerOperation": 9.5,
+          "sampleCount": 300,
+          "samplesSha256": "55a87cf85be13f877f319e60c1b65e1b57cb2ba44149fdc7408de3fb5253c778"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025208000000020547,
+          "p95Ms": 0.02787199999988843,
+          "p99Ms": 0.06726300000013907,
+          "meanMs": 0.031011510000003,
+          "sequentialOpsPerSec": 32246.09185427937,
+          "cpuUserUsPerOperation": 8.98,
+          "cpuSystemUsPerOperation": 10.713333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "c5b99a2edcb9dce419e8604ead546f2fcbcbfba6c1c306428a57aebb7c5d4a22"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "label": "plainB",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025832999999920503,
+        "adapterP50Ms": 0.04042200000003504,
+        "repositoryP50Ms": 0.09703400000012152,
+        "adapterOverheadUs": 14.589000000114538,
+        "repositoryOverheadUs": 71.20100000020102,
+        "repositoryToNativeRatio": 3.756203305865371
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04042200000003504,
+          "p95Ms": 0.06944999999996071,
+          "p99Ms": 0.6410740000000033,
+          "meanMs": 0.053903436666668844,
+          "sequentialOpsPerSec": 18551.69283887885,
+          "cpuUserUsPerOperation": 25.803333333333335,
+          "cpuSystemUsPerOperation": 16.586666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "071a6263a643d820bc3eebae62412addbdb5dc5a8b9f40ab4672b2d04e09e3be"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09703400000012152,
+          "p95Ms": 0.2910340000000815,
+          "p99Ms": 0.7857120000001032,
+          "meanMs": 0.13352150666666907,
+          "sequentialOpsPerSec": 7489.43016720489,
+          "cpuUserUsPerOperation": 104.99,
+          "cpuSystemUsPerOperation": 13.566666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "7f511a7d78a9aa26c9ce9346392f9508f1c1860a1db93f13f28c3b3bf907ac8c"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025832999999920503,
+          "p95Ms": 0.03438800000003539,
+          "p99Ms": 0.5979059999999663,
+          "meanMs": 0.03928517000000132,
+          "sequentialOpsPerSec": 25454.89812058765,
+          "cpuUserUsPerOperation": 14.42,
+          "cpuSystemUsPerOperation": 10.2,
+          "sampleCount": 300,
+          "samplesSha256": "10de95f212c54b146594cbde2ec49f8f08624af409325306906c77df6552ea6b"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "label": "legacy",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02553600000010192,
+        "adapterP50Ms": 0.041562000000112675,
+        "repositoryP50Ms": 0.09654199999999946,
+        "adapterOverheadUs": 16.026000000010754,
+        "repositoryOverheadUs": 71.00599999989754,
+        "repositoryToNativeRatio": 3.780623433568849
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.041562000000112675,
+          "p95Ms": 0.06277599999998529,
+          "p99Ms": 0.31439499999987675,
+          "meanMs": 0.051799703333329034,
+          "sequentialOpsPerSec": 19305.129868505996,
+          "cpuUserUsPerOperation": 31.546666666666667,
+          "cpuSystemUsPerOperation": 5.88,
+          "sampleCount": 300,
+          "samplesSha256": "acd56c45bec54222889554007e7f7ea4beddf1396949bcc31d9bb83bb6b15e6b"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09654199999999946,
+          "p95Ms": 0.2756850000000668,
+          "p99Ms": 0.8330180000000382,
+          "meanMs": 0.13007365000000695,
+          "sequentialOpsPerSec": 7687.952171711539,
+          "cpuUserUsPerOperation": 98.70666666666666,
+          "cpuSystemUsPerOperation": 17.993333333333332,
+          "sampleCount": 300,
+          "samplesSha256": "d30ff9f40c4ab499de76a65e87d2ae24c031d88bc8b7f75b53285852ce146e81"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02553600000010192,
+          "p95Ms": 0.03522599999996601,
+          "p99Ms": 0.11566799999991417,
+          "meanMs": 0.03852151999999478,
+          "sequentialOpsPerSec": 25959.51561620973,
+          "cpuUserUsPerOperation": 21.196666666666665,
+          "cpuSystemUsPerOperation": 3.513333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "3329ef18f6ed6269d716bb1c14f1af535e51afde2eecc3889a4fdca133f5f1cf"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "label": "current",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025815999999849737,
+        "adapterP50Ms": 0.043155999999953565,
+        "repositoryP50Ms": 0.10126500000001215,
+        "adapterOverheadUs": 17.340000000103828,
+        "repositoryOverheadUs": 75.44900000016241,
+        "repositoryToNativeRatio": 3.922567400085279
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.043155999999953565,
+          "p95Ms": 0.10423000000014326,
+          "p99Ms": 0.29825000000005275,
+          "meanMs": 0.05652839333333001,
+          "sequentialOpsPerSec": 17690.225053864826,
+          "cpuUserUsPerOperation": 36.666666666666664,
+          "cpuSystemUsPerOperation": 1.93,
+          "sampleCount": 300,
+          "samplesSha256": "f2cb9aef6679f6ab0bba181c2ea86f810bfc9f22bd5f44081ebb29d27e00f244"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.10126500000001215,
+          "p95Ms": 0.3938349999998536,
+          "p99Ms": 0.8909479999999803,
+          "meanMs": 0.14467227666666,
+          "sequentialOpsPerSec": 6912.174350474239,
+          "cpuUserUsPerOperation": 108.41,
+          "cpuSystemUsPerOperation": 14.36,
+          "sampleCount": 300,
+          "samplesSha256": "a5c6a130dda77a2d2f9c86708564667fc990d253cc255b8cb144d7bdd8f10290"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025815999999849737,
+          "p95Ms": 0.038435999999819614,
+          "p99Ms": 0.4853410000000622,
+          "meanMs": 0.038599113333333816,
+          "sequentialOpsPerSec": 25907.330859240486,
+          "cpuUserUsPerOperation": 25.85333333333333,
+          "cpuSystemUsPerOperation": 0.2866666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "cee9d6e5b4e71c82d76dea5144f50b11c2ce4f870cda8c3aef3b32d827438b25"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "label": "plainB",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025294000000030792,
+        "adapterP50Ms": 0.040415000000052714,
+        "repositoryP50Ms": 0.09680300000013631,
+        "adapterOverheadUs": 15.121000000021922,
+        "repositoryOverheadUs": 71.50900000010552,
+        "repositoryToNativeRatio": 3.8271131493642154
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040415000000052714,
+          "p95Ms": 0.05314799999996467,
+          "p99Ms": 0.23107800000002499,
+          "meanMs": 0.05085028333333412,
+          "sequentialOpsPerSec": 19665.57380702863,
+          "cpuUserUsPerOperation": 36.10333333333333,
+          "cpuSystemUsPerOperation": 3.72,
+          "sampleCount": 300,
+          "samplesSha256": "a7c43be7fe074f4e4daeefa975c24acc2d329d3f4824f723af5ec85ba210872e"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09680300000013631,
+          "p95Ms": 0.30369599999994534,
+          "p99Ms": 0.8482739999999467,
+          "meanMs": 0.1371736433333308,
+          "sequentialOpsPerSec": 7290.030181454089,
+          "cpuUserUsPerOperation": 117.64666666666666,
+          "cpuSystemUsPerOperation": 2.12,
+          "sampleCount": 300,
+          "samplesSha256": "7157a471da9df8f0356f2f814d1a6be6500fc0ef9761b68ae4024e8c46073993"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025294000000030792,
+          "p95Ms": 0.029626999999891268,
+          "p99Ms": 0.10026299999981347,
+          "meanMs": 0.04313991333333358,
+          "sequentialOpsPerSec": 23180.389637623928,
+          "cpuUserUsPerOperation": 28.02,
+          "cpuSystemUsPerOperation": 3.953333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "902568669bce3201bd18cbfea7a1d1ae88199d5be0aa5b2fb6ff61eef1ee39e9"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "label": "legacy",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02515199999993456,
+        "adapterP50Ms": 0.040545000000065556,
+        "repositoryP50Ms": 0.0957589999998163,
+        "adapterOverheadUs": 15.393000000130996,
+        "repositoryOverheadUs": 70.60699999988174,
+        "repositoryToNativeRatio": 3.8072121501298284
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040545000000065556,
+          "p95Ms": 0.06264599999997245,
+          "p99Ms": 0.22772700000007262,
+          "meanMs": 0.04792082999999593,
+          "sequentialOpsPerSec": 20867.752081925228,
+          "cpuUserUsPerOperation": 33.35333333333333,
+          "cpuSystemUsPerOperation": 3.05,
+          "sampleCount": 300,
+          "samplesSha256": "e45f556c6d0afff3fef50abf2e729ed8c843aef58c510900254d5e8355f747d0"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.0957589999998163,
+          "p95Ms": 0.3044630000001689,
+          "p99Ms": 0.7607109999999011,
+          "meanMs": 0.13077489000000317,
+          "sequentialOpsPerSec": 7646.727900134159,
+          "cpuUserUsPerOperation": 95.09333333333333,
+          "cpuSystemUsPerOperation": 20.663333333333334,
+          "sampleCount": 300,
+          "samplesSha256": "01b1efe79b607490c145b3e67c6ac53640f451befbd405fc4c07171a7de7b537"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02515199999993456,
+          "p95Ms": 0.03156500000000051,
+          "p99Ms": 0.4750059999998939,
+          "meanMs": 0.03773185999999896,
+          "sequentialOpsPerSec": 26502.801611159048,
+          "cpuUserUsPerOperation": 19.05666666666667,
+          "cpuSystemUsPerOperation": 7.4,
+          "sampleCount": 300,
+          "samplesSha256": "2001275beb16fe6850d13ae1adadacede85afa43765655a4d0b6355a1b6a4112"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "label": "current",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025523000000021057,
+        "adapterP50Ms": 0.04080599999997503,
+        "repositoryP50Ms": 0.10013699999990422,
+        "adapterOverheadUs": 15.282999999953972,
+        "repositoryOverheadUs": 74.61399999988316,
+        "repositoryToNativeRatio": 3.9234024213384635
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04080599999997503,
+          "p95Ms": 0.059944999999970605,
+          "p99Ms": 0.1517310000000407,
+          "meanMs": 0.048663386666667065,
+          "sequentialOpsPerSec": 20549.33017403348,
+          "cpuUserUsPerOperation": 37.093333333333334,
+          "cpuSystemUsPerOperation": 0,
+          "sampleCount": 300,
+          "samplesSha256": "240d31512623114a45005d02f968bd8980efe8fdb90a470a21e566c016e46caa"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.10013699999990422,
+          "p95Ms": 0.3092260000000806,
+          "p99Ms": 0.8311519999999746,
+          "meanMs": 0.13633236333333723,
+          "sequentialOpsPerSec": 7335.0155131908505,
+          "cpuUserUsPerOperation": 115.72,
+          "cpuSystemUsPerOperation": 3.1933333333333334,
+          "sampleCount": 300,
+          "samplesSha256": "2ca240b00b4dbe018d6de90217b9f580c01e223d8955e5222aa3173e2cdff66e"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025523000000021057,
+          "p95Ms": 0.031230000000050495,
+          "p99Ms": 0.11471099999994294,
+          "meanMs": 0.03566497000000178,
+          "sequentialOpsPerSec": 28038.716981955964,
+          "cpuUserUsPerOperation": 20.45,
+          "cpuSystemUsPerOperation": 3.756666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "13f0cacea8a89cfc53fe78657b099f81edb56ad943895af3784850f194de3c59"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "label": "plainA",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02525900000000547,
+        "adapterP50Ms": 0.04092500000001564,
+        "repositoryP50Ms": 0.09529399999996713,
+        "adapterOverheadUs": 15.666000000010172,
+        "repositoryOverheadUs": 70.03499999996166,
+        "repositoryToNativeRatio": 3.7726750861058034
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04092500000001564,
+          "p95Ms": 0.07266900000001897,
+          "p99Ms": 0.23772699999994984,
+          "meanMs": 0.05093715666667246,
+          "sequentialOpsPerSec": 19632.034166019468,
+          "cpuUserUsPerOperation": 28.736666666666668,
+          "cpuSystemUsPerOperation": 8.93,
+          "sampleCount": 300,
+          "samplesSha256": "7b1e5d8f40c389ce02d932d02e673d19c71d770154e4469c0dd7035a12d671b8"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09529399999996713,
+          "p95Ms": 0.2810380000000805,
+          "p99Ms": 0.7729670000001079,
+          "meanMs": 0.13083689999999554,
+          "sequentialOpsPerSec": 7643.103742140283,
+          "cpuUserUsPerOperation": 108.74666666666667,
+          "cpuSystemUsPerOperation": 6.97,
+          "sampleCount": 300,
+          "samplesSha256": "fe2a545e4641ecd58b91668bd5e154e26fa2bdaef37251c45a1df6786f04171d"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02525900000000547,
+          "p95Ms": 0.03150799999980336,
+          "p99Ms": 0.4130970000001071,
+          "meanMs": 0.037692429999999603,
+          "sequentialOpsPerSec": 26530.526156048058,
+          "cpuUserUsPerOperation": 26.283333333333335,
+          "cpuSystemUsPerOperation": 0.3933333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "2598ea415bf046d91242e5506c13efa46abc580477c8ab88fa377ec280ebbfbc"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "label": "legacy",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025775999999950727,
+        "adapterP50Ms": 0.040727999999944586,
+        "repositoryP50Ms": 0.09821000000010827,
+        "adapterOverheadUs": 14.951999999993859,
+        "repositoryOverheadUs": 72.43400000015754,
+        "repositoryToNativeRatio": 3.8101334574913097
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040727999999944586,
+          "p95Ms": 0.07490900000004785,
+          "p99Ms": 0.2674289999999928,
+          "meanMs": 0.05320569666667249,
+          "sequentialOpsPerSec": 18794.979910983664,
+          "cpuUserUsPerOperation": 33.00333333333333,
+          "cpuSystemUsPerOperation": 6.916666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "ac94552defb0e37deb82dca3cff1915e0045beb2b2f31927b78e0cee68d82488"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09821000000010827,
+          "p95Ms": 0.29264400000010937,
+          "p99Ms": 0.8729660000001331,
+          "meanMs": 0.13619274666667402,
+          "sequentialOpsPerSec": 7342.5349328438,
+          "cpuUserUsPerOperation": 103.34,
+          "cpuSystemUsPerOperation": 19.15,
+          "sampleCount": 300,
+          "samplesSha256": "b31071b8fc0032e9a7ac7f9918f5eedb9dc6d84340a9061a6b315b2479784970"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025775999999950727,
+          "p95Ms": 0.043054999999867505,
+          "p99Ms": 0.48609299999998257,
+          "meanMs": 0.03929794999999634,
+          "sequentialOpsPerSec": 25446.61998908577,
+          "cpuUserUsPerOperation": 16.423333333333332,
+          "cpuSystemUsPerOperation": 7.046666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "4d672ee6a94aa01e1f2a4c50f2c3ba7341753ae933d0992f785a473585a29992"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "label": "current",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02624100000002727,
+        "adapterP50Ms": 0.04139500000007956,
+        "repositoryP50Ms": 0.0972910000000411,
+        "adapterOverheadUs": 15.154000000052292,
+        "repositoryOverheadUs": 71.05000000001382,
+        "repositoryToNativeRatio": 3.707594984944933
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04139500000007956,
+          "p95Ms": 0.07354600000007849,
+          "p99Ms": 0.6158230000000913,
+          "meanMs": 0.05659638333334253,
+          "sequentialOpsPerSec": 17668.97354748235,
+          "cpuUserUsPerOperation": 41.86,
+          "cpuSystemUsPerOperation": 0,
+          "sampleCount": 300,
+          "samplesSha256": "55150958b7485684210dee92e1879afa706da258430a9cf88b2e5e1fee7708a9"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.0972910000000411,
+          "p95Ms": 0.2933570000000145,
+          "p99Ms": 0.8352140000001782,
+          "meanMs": 0.13119497333332372,
+          "sequentialOpsPerSec": 7622.243250580383,
+          "cpuUserUsPerOperation": 105.21666666666667,
+          "cpuSystemUsPerOperation": 12.72,
+          "sampleCount": 300,
+          "samplesSha256": "144826fa95561108b4688621aa9e524905737fab9adf497ca19eeb44d159f13f"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02624100000002727,
+          "p95Ms": 0.029811999999992622,
+          "p99Ms": 0.04359100000010585,
+          "meanMs": 0.03058036000001039,
+          "sequentialOpsPerSec": 32700.7268717458,
+          "cpuUserUsPerOperation": 8.316666666666666,
+          "cpuSystemUsPerOperation": 10.62,
+          "sampleCount": 300,
+          "samplesSha256": "957a5f0c18c8f12d865d2711915be953518f48862278bab5dee4d5efaf48e745"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "label": "plainA",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.027837999999974272,
+        "adapterP50Ms": 0.041670999999951164,
+        "repositoryP50Ms": 0.11784800000009454,
+        "adapterOverheadUs": 13.832999999976892,
+        "repositoryOverheadUs": 90.01000000012027,
+        "repositoryToNativeRatio": 4.233350096997035
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.041670999999951164,
+          "p95Ms": 0.06492200000002413,
+          "p99Ms": 0.28084400000000187,
+          "meanMs": 0.05061778333332844,
+          "sequentialOpsPerSec": 19755.902652133063,
+          "cpuUserUsPerOperation": 37.946666666666665,
+          "cpuSystemUsPerOperation": 0,
+          "sampleCount": 300,
+          "samplesSha256": "43553674b94620ad80ac985d66be18a5677c2388bd34133e0b209d292e53ceed"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.11784800000009454,
+          "p95Ms": 0.3107140000001891,
+          "p99Ms": 0.7450269999999364,
+          "meanMs": 0.15062067333333212,
+          "sequentialOpsPerSec": 6639.1948586429635,
+          "cpuUserUsPerOperation": 121.26,
+          "cpuSystemUsPerOperation": 8.78,
+          "sampleCount": 300,
+          "samplesSha256": "73c29353b92222bf2395f380b92be74b263353c82ff4903ce2c6f05960198252"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.027837999999974272,
+          "p95Ms": 0.035814999999956854,
+          "p99Ms": 0.6906740000001719,
+          "meanMs": 0.04147161666667368,
+          "sequentialOpsPerSec": 24112.877200748084,
+          "cpuUserUsPerOperation": 25.49,
+          "cpuSystemUsPerOperation": 4.386666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "0154499cc3eddc0a785e7989a885249ec6e3261cb631d6cd668c3f6b0bcd8020"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "label": "plainB",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02599099999997634,
+        "adapterP50Ms": 0.040694999999914216,
+        "repositoryP50Ms": 0.09593700000004901,
+        "adapterOverheadUs": 14.703999999937878,
+        "repositoryOverheadUs": 69.94600000007267,
+        "repositoryToNativeRatio": 3.6911623254255836
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.040694999999914216,
+          "p95Ms": 0.07258300000012241,
+          "p99Ms": 0.2459529999998722,
+          "meanMs": 0.05411766000000246,
+          "sequentialOpsPerSec": 18478.256450850877,
+          "cpuUserUsPerOperation": 35.52,
+          "cpuSystemUsPerOperation": 6.076666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "cf43c9b0ad31ea9da450212a1cb3a9c1cb97ee51d6e28db1a8f99563981f8d62"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09593700000004901,
+          "p95Ms": 0.29569999999989705,
+          "p99Ms": 0.7556410000001961,
+          "meanMs": 0.131276753333334,
+          "sequentialOpsPerSec": 7617.494907577658,
+          "cpuUserUsPerOperation": 100.94,
+          "cpuSystemUsPerOperation": 13.01,
+          "sampleCount": 300,
+          "samplesSha256": "6b5e645708c33b62530e4b769a88ff76d753441e4a796ddafe4050047878b1da"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02599099999997634,
+          "p95Ms": 0.03083199999991848,
+          "p99Ms": 0.04964099999983773,
+          "meanMs": 0.030629666666664737,
+          "sequentialOpsPerSec": 32648.086278011393,
+          "cpuUserUsPerOperation": 12.81,
+          "cpuSystemUsPerOperation": 6.166666666666667,
+          "sampleCount": 300,
+          "samplesSha256": "156ae6959b2f0646caba086c4da34e99dc5058586f11f8922374f34b6493734c"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "label": "current",
+      "order": 0,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025982999999996537,
+        "adapterP50Ms": 0.04131999999992786,
+        "repositoryP50Ms": 0.09760000000005675,
+        "adapterOverheadUs": 15.336999999931322,
+        "repositoryOverheadUs": 71.61700000006022,
+        "repositoryToNativeRatio": 3.7563021975934174
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04131999999992786,
+          "p95Ms": 0.06847900000002483,
+          "p99Ms": 0.26124300000003586,
+          "meanMs": 0.052601623333329524,
+          "sequentialOpsPerSec": 19010.820135020025,
+          "cpuUserUsPerOperation": 30.796666666666667,
+          "cpuSystemUsPerOperation": 9.746666666666666,
+          "sampleCount": 300,
+          "samplesSha256": "d49a488eabebfabfe1a48f40ebb6235f667bb0d639b05be8462ce769c061865d"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.09760000000005675,
+          "p95Ms": 0.2719200000001365,
+          "p99Ms": 0.8190519999998287,
+          "meanMs": 0.1326540800000036,
+          "sequentialOpsPerSec": 7538.403643521353,
+          "cpuUserUsPerOperation": 108.57666666666667,
+          "cpuSystemUsPerOperation": 7.29,
+          "sampleCount": 300,
+          "samplesSha256": "9cce5acded257c66bdb49e4ca8230774ee74d8071c9e74e65e42844a48d4c477"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025982999999996537,
+          "p95Ms": 0.03749999999990905,
+          "p99Ms": 0.14819399999987581,
+          "meanMs": 0.03294126666666898,
+          "sequentialOpsPerSec": 30357.059736620016,
+          "cpuUserUsPerOperation": 13.17,
+          "cpuSystemUsPerOperation": 6.713333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "431b9128aa8e3990739ae497287cc7b46332acee6ce2a374f1a0d6a15b971748"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "label": "plainA",
+      "order": 1,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.025450999999975465,
+        "adapterP50Ms": 0.04067299999996976,
+        "repositoryP50Ms": 0.10467099999982565,
+        "adapterOverheadUs": 15.221999999994296,
+        "repositoryOverheadUs": 79.21999999985019,
+        "repositoryToNativeRatio": 4.112647833088152
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04067299999996976,
+          "p95Ms": 0.07074800000009418,
+          "p99Ms": 0.23120399999993424,
+          "meanMs": 0.053519009999996946,
+          "sequentialOpsPerSec": 18684.949516070214,
+          "cpuUserUsPerOperation": 37.1,
+          "cpuSystemUsPerOperation": 4.27,
+          "sampleCount": 300,
+          "samplesSha256": "beb01c9006b0b6074382198be1d77461afcfe26764847ebdebc9ba1b42914f4e"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.10467099999982565,
+          "p95Ms": 0.4463459999999486,
+          "p99Ms": 1.2065999999999804,
+          "meanMs": 0.17552106999999675,
+          "sequentialOpsPerSec": 5697.321694768716,
+          "cpuUserUsPerOperation": 126.74333333333334,
+          "cpuSystemUsPerOperation": 6.85,
+          "sampleCount": 300,
+          "samplesSha256": "4b0872bef509bb9b5bd53fc1a81fecf7bdb360888fb4a91ccbd730dc734f2ead"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.025450999999975465,
+          "p95Ms": 0.029676000000108615,
+          "p99Ms": 0.0765440000000126,
+          "meanMs": 0.03151643333333368,
+          "sequentialOpsPerSec": 31729.47869524118,
+          "cpuUserUsPerOperation": 7.31,
+          "cpuSystemUsPerOperation": 13.323333333333334,
+          "sampleCount": 300,
+          "samplesSha256": "27d1789a74b56503fb2303e368f2d3297bffb5a500ca10459fce3e33881baccc"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "label": "plainB",
+      "order": 2,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.02769100000000435,
+        "adapterP50Ms": 0.04078499999991436,
+        "repositoryP50Ms": 0.114165999999841,
+        "adapterOverheadUs": 13.093999999910011,
+        "repositoryOverheadUs": 86.47499999983665,
+        "repositoryToNativeRatio": 4.122855801517571
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.04078499999991436,
+          "p95Ms": 0.07033400000000256,
+          "p99Ms": 0.2738939999999275,
+          "meanMs": 0.05454047999999754,
+          "sequentialOpsPerSec": 18335.00548583447,
+          "cpuUserUsPerOperation": 33.15,
+          "cpuSystemUsPerOperation": 9.573333333333334,
+          "sampleCount": 300,
+          "samplesSha256": "f8a9254b5a40f1e68f1daeb8895ffde3653c10d04716eee6cbcbbde615c4f49d"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.114165999999841,
+          "p95Ms": 0.3330479999999625,
+          "p99Ms": 0.9085419999998976,
+          "meanMs": 0.15034499666666307,
+          "sequentialOpsPerSec": 6651.368666541973,
+          "cpuUserUsPerOperation": 111.48,
+          "cpuSystemUsPerOperation": 20.113333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "a92e7f8204e4edb00e077b1e66ee7243f4f736b8a386c5c616fcc4a57e9d10ca"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.02769100000000435,
+          "p95Ms": 0.03729499999985819,
+          "p99Ms": 0.1376270000000659,
+          "meanMs": 0.03666185999999622,
+          "sequentialOpsPerSec": 27276.30294808019,
+          "cpuUserUsPerOperation": 20.88,
+          "cpuSystemUsPerOperation": 0.11,
+          "sampleCount": 300,
+          "samplesSha256": "e76edb7bac75eeba5c75de336328cebeb71054e7d576a3889a435da808112c06"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "label": "legacy",
+      "order": 3,
+      "comparison": {
+        "records": 10000,
+        "operation": "count",
+        "nativeP50Ms": 0.046034000000190645,
+        "adapterP50Ms": 0.053734999999960564,
+        "repositoryP50Ms": 0.29990399999996953,
+        "adapterOverheadUs": 7.70099999976992,
+        "repositoryOverheadUs": 253.86999999977888,
+        "repositoryToNativeRatio": 6.514836859684744
+      },
+      "timings": [
+        {
+          "operation": "count",
+          "variant": "adapter",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.053734999999960564,
+          "p95Ms": 0.14152599999988524,
+          "p99Ms": 0.7346370000000206,
+          "meanMs": 0.08090496999999762,
+          "sequentialOpsPerSec": 12360.180097712531,
+          "cpuUserUsPerOperation": 51.13333333333333,
+          "cpuSystemUsPerOperation": 5.92,
+          "sampleCount": 300,
+          "samplesSha256": "d19783312c0827fac7a697d73ada562fb2de85113e333ac6fc887084627f7c7d"
+        },
+        {
+          "operation": "count",
+          "variant": "repository",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 1,
+          "p50Ms": 0.29990399999996953,
+          "p95Ms": 1.0117689999999584,
+          "p99Ms": 1.7100660000000971,
+          "meanMs": 0.38943177999999457,
+          "sequentialOpsPerSec": 2567.8438467451574,
+          "cpuUserUsPerOperation": 257.06666666666666,
+          "cpuSystemUsPerOperation": 9.33,
+          "sampleCount": 300,
+          "samplesSha256": "f0a7faa4306d7e63358ddc85d498e9acca548ccf48d1c7385546f10d2038b897"
+        },
+        {
+          "operation": "count",
+          "variant": "native",
+          "redisCommands": [
+            "hLen"
+          ],
+          "contextChildren": 0,
+          "p50Ms": 0.046034000000190645,
+          "p95Ms": 0.2667950000000019,
+          "p99Ms": 0.6308179999998629,
+          "meanMs": 0.10182595333335258,
+          "sequentialOpsPerSec": 9820.678984720638,
+          "cpuUserUsPerOperation": 40.163333333333334,
+          "cpuSystemUsPerOperation": 13.203333333333333,
+          "sampleCount": 300,
+          "samplesSha256": "6b98aa77543a6997086cc5151170a193f6b28092bf94f57bdf9a653bf6ad5405"
+        }
+      ]
+    }
+  ]
+}

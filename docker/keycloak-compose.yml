@@ -1,7 +1,9 @@
+name: decaf-keycloak-test
+
 services:
   keycloak:
-    image: quay.io/keycloak/keycloak:24.0.0
-    container_name: keycloak
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: decaf-keycloak-test
     command: start-dev
     ports:
       - "8180:8080"
@@ -10,13 +12,12 @@ services:
       - KC_HTTP_ENABLED=true
       - KC_HOSTNAME_STRICT=false
       - KC_HEALTH_ENABLED=true
-      - KC_READY_ENABLED=true
-      - KEYCLOAK_ADMIN=admin
-      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
     healthcheck:
       # quay.io/keycloak/keycloak ships without curl/wget; probe the health
       # endpoint over /dev/tcp instead.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q '\"status\": \"UP\"'"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q '\"status\": \"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 10

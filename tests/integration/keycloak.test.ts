@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import axios from "axios";
 import {
   KeycloakService,
+  KeycloakProtocolMapper,
   KeycloakSetupConfig,
   KeycloakUser,
 } from "../../src/keycloak";
@@ -38,6 +39,10 @@ const keycloakConfig: KeycloakSetupConfig = {
   rootApiUser: adminUser,
   adminApiUser: adminUser,
   realmApiUser: adminUser,
+  clientRoles: {
+    "id.token.claim": "true",
+    "userinfo.token.claim": "true",
+  },
   client: {
     clientId: "integration-test-client",
     secret: "integration-test-secret",
@@ -119,6 +124,26 @@ async function fetchUserByUsername(
   return response.data[0];
 }
 
+async function fetchClientRolesMapper(
+  token: string
+): Promise<KeycloakProtocolMapper> {
+  const api = adminRequest(token);
+  const scopes = await api.get(`/admin/realms/${TEST_REALM}/client-scopes`);
+  expect(scopes.status).toBe(200);
+  const rolesScope = scopes.data.find(
+    (scope: { name: string }) => scope.name === "roles"
+  );
+  const mappers = await api.get(
+    `/admin/realms/${TEST_REALM}/client-scopes/${rolesScope.id}/protocol-mappers/models`
+  );
+  expect(mappers.status).toBe(200);
+  return mappers.data.find(
+    (mapper: KeycloakProtocolMapper) =>
+      mapper.name === "client roles" &&
+      mapper.protocolMapper === "oidc-usermodel-client-role-mapper"
+  );
+}
+
 describe("Keycloak Integration Tests", () => {
   beforeAll(async () => {
     if (!EXTERNAL_KEYCLOAK_HOST) {
@@ -158,6 +183,28 @@ describe("Keycloak Integration Tests", () => {
       expect(response.status).toBe(200);
       expect(response.data.realm).toBe(TEST_REALM);
       expect(response.data.displayName).toBe("Integration Test Realm");
+    });
+
+    it("should configure client role claims when creating the realm", async () => {
+      const mapper = await fetchClientRolesMapper(await getAdminAccessToken());
+      expect(mapper.config["id.token.claim"]).toBe("true");
+      expect(mapper.config["userinfo.token.claim"]).toBe("true");
+    });
+
+    it("should preserve the mapper when changing only one claim toggle", async () => {
+      const token = await getAdminAccessToken();
+      const original = await fetchClientRolesMapper(token);
+      try {
+        await keycloakService.setClientRoles(TEST_REALM, {
+          "id.token.claim": "false",
+        });
+        expect(await fetchClientRolesMapper(token)).toEqual({
+          ...original,
+          config: { ...original.config, "id.token.claim": "false" },
+        });
+      } finally {
+        await keycloakService.setClientRoles(TEST_REALM, original.config);
+      }
     });
 
     it("should edit the realm", async () => {
@@ -223,6 +270,55 @@ describe("Keycloak Integration Tests", () => {
         (role) => role.name
       );
       expect(roleNames).toContain("offline_access");
+    });
+
+    it("should include assigned client roles in ID tokens and UserInfo", async () => {
+      const token = await getAdminAccessToken();
+      const api = adminRequest(token);
+      const clientId = keycloakConfig.client.clientId;
+      const clientPath = `/admin/realms/${TEST_REALM}/clients`;
+      const created = await api.post(clientPath, {
+        clientId,
+        publicClient: true,
+        directAccessGrantsEnabled: true,
+        fullScopeAllowed: true,
+        defaultClientScopes: ["profile", "email", "roles"],
+      });
+      expect(created.status).toBe(201);
+      const clients = await api.get(clientPath, { params: { clientId } });
+      const clientUUID = clients.data[0].id;
+      const roleName = "integration-reader";
+      const role = await api.post(`${clientPath}/${clientUUID}/roles`, {
+        name: roleName,
+      });
+      expect(role.status).toBe(201);
+      await keycloakService.addClientRolesToUser(
+        TEST_REALM,
+        clientUUID,
+        createdUserId,
+        [roleName]
+      );
+
+      const tokens = await axios.post(
+        `${KEYCLOAK_BASE_URL}/realms/${TEST_REALM}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          client_id: clientId,
+          username: "testuser",
+          password: "password123",
+          grant_type: "password",
+          scope: "openid profile email",
+        }).toString(),
+        { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+      );
+      const idToken = JSON.parse(
+        Buffer.from(tokens.data.id_token.split(".")[1], "base64url").toString()
+      );
+      expect(idToken.resource_access[clientId].roles).toContain(roleName);
+      const userInfo = await axios.get(
+        `${KEYCLOAK_BASE_URL}/realms/${TEST_REALM}/protocol/openid-connect/userinfo`,
+        { headers: { Authorization: `Bearer ${tokens.data.access_token}` } }
+      );
+      expect(userInfo.data.resource_access[clientId].roles).toContain(roleName);
     });
 
     it("should remove the user from the realm", async () => {

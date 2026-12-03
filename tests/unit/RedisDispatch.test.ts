@@ -116,4 +116,30 @@ describe("RedisDispatch unit behaviour", () => {
     expect(subscriber.unsubscribe).toHaveBeenCalledWith(RedisEventsChannel);
     expect(subscriber.quit).toHaveBeenCalled();
   });
+
+  it("does not keep a subscription opened after the dispatch was closed", async () => {
+    const { dispatch, client } = makeDispatch();
+
+    let releaseConnect!: () => void;
+    const connectGate = new Promise<void>((resolve) => {
+      releaseConnect = resolve;
+    });
+    const subscriber = createFakeRedisClient();
+    (subscriber.connect as jest.Mock).mockReturnValue(connectGate);
+    (client.duplicate as jest.Mock).mockReturnValue(subscriber);
+
+    const initializing = (dispatch as any).initialize();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(subscriber.connect).toHaveBeenCalled();
+
+    // The last observer leaves while connect() is still in flight.
+    await dispatch.close();
+    releaseConnect();
+    await initializing;
+
+    expect((dispatch as any).active).toBe(false);
+    expect((dispatch as any).subscriber).toBeUndefined();
+    expect(subscriber.subscribe).not.toHaveBeenCalled();
+    expect(subscriber.quit).toHaveBeenCalled();
+  });
 });

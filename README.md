@@ -153,6 +153,31 @@ Remaining costs include core model construction/reflection, decorated date sette
 
 Add `--profile-dir /tmp/redis-cpu --repeat 1` to collect Node CPU profiles. Profiled reports are marked `profiled: true`; use separate unprofiled runs for latency comparisons.
 
+The linked `decoration` metadata cache was measured separately in the [paired metadata comparison](workdocs/benchmarks/redis-metadata-comparison.json). Both modes use the same rebuilt dependencies and adapter code. `--metadata-cache off` installs the previous `Metadata.get()` algorithm only inside benchmark child processes; `--metadata-cache on` uses the linked implementation. Five pairs alternate cache-off/cache-on order, with 10,000 records, 500 measurements per case, 100 warmups, Redis 8.6.3, and Node 24.16.0. The table shows median p50 milliseconds across five processes per mode; positive reductions mean faster.
+
+| Operation | Adapter before | Adapter cached | Reduction | Repository before | Repository cached | Reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Read | 0.0606 | 0.0622 | -2.7% | 0.2354 | 0.2144 | 9.0% |
+| Count | 0.0512 | 0.0457 | 10.7% | 0.1165 | 0.1000 | 14.2% |
+| Equality | 0.4212 | 0.4473 | -6.2% | 0.6155 | 0.5763 | 6.4% |
+| Membership | 0.8640 | 0.9053 | -4.8% | 1.0902 | 1.0069 | 7.6% |
+| Due deliveries | 3.1805 | 3.0519 | 4.0% | 3.5538 | 3.3245 | 6.5% |
+| Page plus count | 0.4370 | 0.3623 | 17.1% | 0.6698 | 0.5565 | 16.9% |
+
+Repository medians improved across these cases; direct adapter results were mixed. The unchanged native control also varied between runs, and the comparison retains every pair and raw sample rather than treating small differences as guaranteed improvements. The [validation record](workdocs/benchmarks/redis-metadata-validation.json) covers 1,884 passing active tests across decoration, decorator-validation, core, for-nano, for-typeorm, and Redis. Core's filesystem watcher suite passed in an unprivileged container after the host user's exhausted inotify quota prevented its initial run. Existing skipped tests remain listed in the record.
+
+The later date/count regression investigation uses a [matched count audit](workdocs/benchmarks/redis-count-audit.json) and a [short-run control](workdocs/benchmarks/redis-count-short-control.json). The audit compiles legacy/current date utilities and decorators identically, tests two identical production-code controls, and rotates process and variant order. On fixed performance cores, the longer run measured 38.30 µs legacy and 39.35 µs optimized adapter counts (+2.8%), while the unchanged native control shifted +2.8% and identical optimized-code controls differed by +3.0%. Repeating the original 100-warmup/300-sample conditions after reads measured 41.31 versus 41.07 µs (-0.6%). These controls do not reproduce the earlier 14.7% count regression. Function coverage records zero date calls during count, with equality hydration as a positive control. Changing only the client CPU moved identical optimized-code counts from 40.68 µs on a performance core to 96.06 µs on an efficiency core, then back to 39.94 µs on the original core. This establishes substantial hardware sensitivity; the earlier runs did not record their actual CPU placement. The [investigation record](workdocs/benchmarks/redis-count-investigation.json) retains the profiling evidence and hardware checks.
+
+To repeat the count audit with linked sources, replace `CLIENT_CPU` and `PRE_DATE_COMMIT_SHA` below with an available CPU and the decorator-validation commit before the date changes. Put Redis on a separate physical core; record CPU placement on machines with performance and efficiency cores.
+
+```sh
+REDIS_URL=redis://localhost:6379 taskset -c CLIENT_CPU \
+  node bin/benchmark-redis-count.cjs --baseline-ref PRE_DATE_COMMIT_SHA \
+  --module ../decorator-validation --rounds 6 --warmup 3000 --iterations 5000
+```
+
+The native runner accepts `--operations count` to isolate count while preserving its original variant rotation, and `--round-offset` to vary that rotation across separate processes. Use `--operation-profile-dir /tmp/count-cpu` for CPU sampling of measured blocks, or `--operation-coverage-dir /tmp/count-calls --operations count,equality` to verify date-call counts against hydration. These diagnostic reports are marked `profiled: true` and are excluded from latency comparisons. The audit's `--operations read,count --variant-order fixed --warmup 100 --iterations 300` reproduces the original short-run warmup history.
+
 ## ERPNext adapter
 
 The `./erpnext` export adds an ERPNext v15 persistence adapter implementing the decaf persistence contract on top of the Frappe REST resource API. Each model maps to an ERPNext doctype (its `@table` name), and CRUD runs through `ERPNextClient`, which handles token authentication (`apiKey` + `apiSecret`, falling back to a Frappe session login with `username` + `password`) and error normalization. Queries use the Frappe list API wherever a condition can be expressed as a filter, and the core predicate always applies in memory, so complex conditions stay correct; aggregations are evaluated in memory for the same reason. There is no native transaction support — `@transactional()` is backed by `ERPNextContextLock`.

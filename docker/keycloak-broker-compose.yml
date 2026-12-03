@@ -13,26 +13,24 @@ services:
       - broker-auth
 
   main-keycloak:
-    image: quay.io/keycloak/keycloak:24.0.0
+    image: quay.io/keycloak/keycloak:26.8.2
     command: start-dev
     environment:
       KC_DB: dev-file
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME: auth.localhost
-      KC_HOSTNAME_PORT: "8088"
+      KC_HOSTNAME: http://auth.localhost:8088
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
-      KC_READY_ENABLED: "true"
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
     labels:
       traefik.enable: "true"
       traefik.http.routers.main-keycloak.rule: Host(`auth.localhost`)
       traefik.http.routers.main-keycloak.entrypoints: web
       traefik.http.services.main-keycloak.loadbalancer.server.port: "8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q 'UP'"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q 'UP'"]
       interval: 10s
       timeout: 5s
       retries: 15
@@ -43,26 +41,24 @@ services:
       - broker-auth
 
   external-keycloak:
-    image: quay.io/keycloak/keycloak:24.0.0
+    image: quay.io/keycloak/keycloak:26.8.2
     command: start-dev
     environment:
       KC_DB: dev-file
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME: external-auth.localhost
-      KC_HOSTNAME_PORT: "8088"
+      KC_HOSTNAME: http://external-auth.localhost:8088
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
-      KC_READY_ENABLED: "true"
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
     labels:
       traefik.enable: "true"
       traefik.http.routers.external-keycloak.rule: Host(`external-auth.localhost`)
       traefik.http.routers.external-keycloak.entrypoints: web
       traefik.http.services.external-keycloak.loadbalancer.server.port: "8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q 'UP'"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q 'UP'"]
       interval: 10s
       timeout: 5s
       retries: 15

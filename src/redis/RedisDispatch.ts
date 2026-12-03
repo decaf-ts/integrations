@@ -38,9 +38,26 @@ export class RedisDispatch extends Dispatch<RedisAdapter> {
   ): Promise<void> {
     await super.initialize(...args);
     if (!this.adapter) return;
+    // A close() (last observer leaving, shutdown) can supersede this start
+    // while the subscriber connection is being established: the subscription
+    // would then never be closed. Re-check the session before keeping it.
+    const generation = this.currentGeneration();
     try {
       const subscriber = this.adapter.client.duplicate() as RedisClientType;
       await subscriber.connect();
+      if (this.isSuperseded(generation) || !this.adapter) {
+        try {
+          await subscriber.unsubscribe(RedisEventsChannel);
+        } catch {
+          // best effort: the session was abandoned
+        }
+        try {
+          await subscriber.quit();
+        } catch {
+          // best effort: the session was abandoned
+        }
+        return;
+      }
       await subscriber.subscribe(RedisEventsChannel, (message: string) =>
         void this.changeHandler(message)
       );
@@ -61,6 +78,10 @@ export class RedisDispatch extends Dispatch<RedisAdapter> {
   override async close(
     ...args: ContextualArgs<RedisContext>
   ): Promise<void> {
+    // Supersede the session synchronously (before awaiting the subscriber
+    // teardown below): a start still in flight must observe the close as soon
+    // as `Adapter.unObserve()` clears the adapter.
+    const closing = super.close(...args);
     this.active = false;
     const subscriber = this.subscriber;
     this.subscriber = undefined;
@@ -80,7 +101,7 @@ export class RedisDispatch extends Dispatch<RedisAdapter> {
           .error(`Failed to close Redis change subscriber: ${e}`);
       }
     }
-    return super.close(...args);
+    return closing;
   }
 
   /**

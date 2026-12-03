@@ -33,6 +33,11 @@ for (const key of Object.keys(options))
       "payload-bytes",
       "out",
       "profile-dir",
+      "metadata-cache",
+      "operations",
+      "round-offset",
+      "operation-profile-dir",
+      "operation-coverage-dir",
     ].includes(key)
   )
     throw new Error(`Unknown option: --${key}`);
@@ -42,6 +47,21 @@ const warmup = Number(options.warmup ?? 30);
 const repeat = Number(options.repeat ?? 3);
 const matches = Number(options.matches ?? 10);
 const payloadBytes = Number(options["payload-bytes"] ?? 512);
+const metadataCache = options["metadata-cache"] ?? "on";
+const roundOffset = Number(options["round-offset"] ?? 0);
+const operations = options.operations?.split(",");
+if (!Number.isSafeInteger(roundOffset) || roundOffset < 0)
+  throw new Error("--round-offset must be a non-negative integer");
+if (
+  [
+    options["profile-dir"],
+    options["operation-profile-dir"],
+    options["operation-coverage-dir"],
+  ].filter(Boolean).length > 1
+)
+  throw new Error("Choose one profiling or coverage mode per run");
+if (!["on", "off"].includes(metadataCache))
+  throw new Error("--metadata-cache must be on or off");
 if (
   [...sizes, iterations, repeat, matches, payloadBytes].some(
     (n) => !Number.isSafeInteger(n) || n < 1
@@ -111,7 +131,11 @@ try {
   const childFile = join(temp, "run.cjs");
   writeFileSync(
     childFile,
-    `const {runRedisNativeBenchmark}=require('./harness.cjs');
+    `${
+      metadataCache === "off"
+        ? `require(${JSON.stringify(join(root, "tests/benchmark/metadata-uncached.cjs"))}).installUncachedMetadataLookup();\n`
+        : ""
+    }const {runRedisNativeBenchmark}=require('./harness.cjs');
 const {writeFileSync}=require('node:fs');
 runRedisNativeBenchmark({...JSON.parse(process.env.REDIS_NATIVE_OPTIONS),url:process.env.REDIS_URL||'redis://127.0.0.1:6379'})
  .then(result=>writeFileSync(process.env.REDIS_NATIVE_OUT,JSON.stringify(result)))
@@ -146,7 +170,10 @@ runRedisNativeBenchmark({...JSON.parse(process.env.REDIS_NATIVE_OPTIONS),url:pro
               warmup,
               matches,
               payloadBytes,
-              round,
+              round: round + roundOffset,
+              operations,
+              operationProfileDir: options["operation-profile-dir"],
+              operationCoverageDir: options["operation-coverage-dir"],
             }),
           },
         }
@@ -215,7 +242,19 @@ runRedisNativeBenchmark({...JSON.parse(process.env.REDIS_NATIVE_OPTIONS),url:pro
         platform: process.platform,
         arch: process.arch,
         cpu: cpus()[0]?.model,
-        profiled: Boolean(options["profile-dir"]),
+        cpuAffinity: existsSync("/proc/self/status")
+          ? readFileSync("/proc/self/status", "utf8").match(
+              /^Cpus_allowed_list:\s*(.+)$/m
+            )?.[1]
+          : undefined,
+        profiled: Boolean(
+          options["profile-dir"] ||
+          options["operation-profile-dir"] ||
+          options["operation-coverage-dir"]
+        ),
+        metadataCache,
+        operations,
+        roundOffset,
         methodology: {
           runtime: "compiled CommonJS on Node; no Jest timing instrumentation",
           variants: ["native", "adapter", "repository"],
@@ -226,6 +265,10 @@ runRedisNativeBenchmark({...JSON.parse(process.env.REDIS_NATIVE_OPTIONS),url:pro
           ordering: "variant block order rotates by operation and repetition",
           validation:
             "full domain results checked against independent fixtures before and after every block; Redis command sequences asserted before warmup",
+          metadataLookup:
+            metadataCache === "off"
+              ? "pre-cache Metadata.get algorithm installed only in benchmark child processes; all other code identical"
+              : "linked decoration Metadata.get implementation with resolved lookup caching",
         },
         sizes,
         iterations,

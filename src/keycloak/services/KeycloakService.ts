@@ -1,11 +1,10 @@
 import { description } from "@decaf-ts/decoration";
 import {
   ClientBasedService,
-  ContextualArgs,
   MaybeContextualArg,
   service,
 } from "@decaf-ts/core";
-import { InternalError, NotFoundError } from "@decaf-ts/db-decorators";
+import { InternalError } from "@decaf-ts/db-decorators";
 import type {
   KeycloakBrokerSetupConfig,
   KeycloakSetupConfig,
@@ -140,6 +139,17 @@ export class KeycloakService extends ClientBasedService<
       this.editRealm
     );
     await this.realmService.editRealm(realmName, payload, ...ctxArgs);
+  }
+
+  async setClientRoles(
+    realmName: string,
+    config: Record<string, string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { ctxArgs } = (await this.logCtx(args, "setClientRoles", true)).for(
+      this.setClientRoles
+    );
+    await this.realmService.setClientRoles(realmName, config, ...ctxArgs);
   }
 
   async removeRealm(
@@ -290,7 +300,10 @@ export class KeycloakService extends ClientBasedService<
 
     await this.realmService.createRealm(
       effectiveConfig.realmApiUser!.realm,
-      effectiveConfig.realmConfig ?? {},
+      {
+        ...effectiveConfig.realmConfig,
+        clientRoles: effectiveConfig.clientRoles,
+      },
       ...ctxArgs
     );
     await this.waitForRealm(effectiveConfig.realmApiUser!.realm, ...ctxArgs);
@@ -322,11 +335,6 @@ export class KeycloakService extends ClientBasedService<
       ...ctxArgs
     );
     effectiveConfig.client.clientUUID = clientUUID;
-
-    await this.updateClientScopesRolesMappers(
-      effectiveConfig.realmApiUser!,
-      ...ctxArgs
-    );
 
     return effectiveConfig;
   }
@@ -410,67 +418,5 @@ export class KeycloakService extends ClientBasedService<
       }
     }
     throw new InternalError(`Timed out waiting for realm ${realmName}`);
-  }
-
-  private async updateClientScopesRolesMappers(
-    keycloakUser: KeycloakUser,
-    ...args: ContextualArgs<any>
-  ): Promise<void> {
-    this.logCtx(args, this.updateClientScopesRolesMappers);
-
-    const client = this.createHttpClient(this.config);
-    const realmAccessToken = await this.authService.getAccessToken(
-      keycloakUser,
-      ...args
-    );
-    const rolesResponse = await client.request({
-      method: "GET",
-      url: `${this.config.protocol}://${this.config.host}/admin/realms/${keycloakUser.realm}/client-scopes`,
-      headers: {
-        Authorization: `Bearer ${realmAccessToken}`,
-      },
-      validateStatus: () => true,
-    });
-    const clientScopes =
-      this.parseJsonResponse<
-        Array<{
-          id: string;
-          name: string;
-          protocolMappers?: Array<{
-            id: string;
-            name: string;
-            config: Record<string, string>;
-          }>;
-        }>
-      >(rolesResponse.data) ?? [];
-    const rolesScope = clientScopes.find((scope) => scope.name === "roles");
-    const clientRolesMapper = rolesScope?.protocolMappers?.find(
-      (mapper) => mapper.name === "client roles"
-    );
-    if (!rolesScope || !clientRolesMapper) {
-      throw new NotFoundError("Unable to find client roles mapper");
-    }
-    clientRolesMapper.config["id.token.claim"] = "true";
-    await client.request({
-      method: "PUT",
-      url: `${this.config.protocol}://${this.config.host}/admin/realms/${keycloakUser.realm}/client-scopes/${rolesScope.id}/protocol-mappers/models/${clientRolesMapper.id}`,
-      data: JSON.stringify(clientRolesMapper),
-      headers: {
-        Authorization: `Bearer ${realmAccessToken}`,
-        "Content-Type": "application/json",
-      },
-      validateStatus: () => true,
-    });
-  }
-
-  private parseJsonResponse<T>(data: unknown): T | undefined {
-    if (typeof data === "string") {
-      try {
-        return JSON.parse(data) as T;
-      } catch {
-        return undefined;
-      }
-    }
-    return data as T;
   }
 }

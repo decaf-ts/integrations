@@ -1,0 +1,2004 @@
+{
+  "date": "2026-11-22T17:38:21.196Z",
+  "question": "Does the decorator-validation date optimization cause the observed 14.7% count slowdown?",
+  "conclusion": {
+    "regressionReproduced": false,
+    "productionDateChangesReverted": false,
+    "statement": "No count regression attributable to the date change was reproduced under matched, CPU-pinned comparisons. Both the original short warmup history and longer steady-state runs were checked. Production date code is retained.",
+    "historicalLimit": "Original runs did not record actual CPU placement; the exact historical scheduling event cannot be reconstructed. The original 14.7% observation is retained but is not supported as a causal date-regression claim."
+  },
+  "controls": {
+    "clientCpu": 4,
+    "redisCpu": 6,
+    "kernelPerformanceCpuSet": "0-15 (/sys/devices/cpu_core/cpus)",
+    "kernelEfficiencyCpuSet": "16-31 (/sys/devices/cpu_atom/cpus)",
+    "cpuModel": "Intel(R) Core(TM) i9-14900HX",
+    "matchedCompilation": "Same TypeScript compiler settings and module-loader hook for both date implementations",
+    "identicalCode": "plainA/plainB execute identical built production code; the control label is unused by production code"
+  },
+  "steadyState": {
+    "report": "redis-count-audit.json",
+    "rounds": 6,
+    "iterations": 5000,
+    "warmup": 3000,
+    "summary": [
+      {
+        "label": "legacy",
+        "nativeP50Ms": 0.023594500000172047,
+        "adapterP50Ms": 0.038296500000114975,
+        "repositoryP50Ms": 0.08569150000005266
+      },
+      {
+        "label": "current",
+        "nativeP50Ms": 0.024247000000059415,
+        "adapterP50Ms": 0.03935250000006363,
+        "repositoryP50Ms": 0.08591100000001006
+      },
+      {
+        "label": "plainA",
+        "nativeP50Ms": 0.023655500000131724,
+        "adapterP50Ms": 0.03814050000005409,
+        "repositoryP50Ms": 0.0835380000000896
+      },
+      {
+        "label": "plainB",
+        "nativeP50Ms": 0.024877999999944223,
+        "adapterP50Ms": 0.03928899999999658,
+        "repositoryP50Ms": 0.08498650000001362
+      }
+    ],
+    "comparisons": [
+      {
+        "before": "legacy",
+        "after": "current",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.023594500000172047,
+            "afterP50Ms": 0.024247000000059415,
+            "changePercent": 2.7654750042705345,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.0234720000003108,
+                "afterP50Ms": 0.023674000000028173,
+                "changePercent": 0.8605998624518385
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.022876999999880354,
+                "afterP50Ms": 0.022911000000021886,
+                "changePercent": 0.14862088622507041
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.024698999999941407,
+                "afterP50Ms": 0.02482000000009066,
+                "changePercent": 0.48989837705792905
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.023717000000033295,
+                "afterP50Ms": 0.025806999999986147,
+                "changePercent": 8.812244381456003
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.022981999999956315,
+                "afterP50Ms": 0.023515999999972337,
+                "changePercent": 2.3235575668655306
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.024850999999898704,
+                "afterP50Ms": 0.028457000000003063,
+                "changePercent": 14.510482476033392
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.038296500000114975,
+            "afterP50Ms": 0.03935250000006363,
+            "changePercent": 2.7574321411760527,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.04052799999999479,
+                "afterP50Ms": 0.04045500000006541,
+                "changePercent": -0.18012238435005656
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.03805300000021816,
+                "afterP50Ms": 0.03723400000035326,
+                "changePercent": -2.152261319370885
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.03789900000015223,
+                "afterP50Ms": 0.037359000000151354,
+                "changePercent": -1.4248397055297124
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.04017300000009527,
+                "afterP50Ms": 0.041077999999970416,
+                "changePercent": 2.2527568264082865
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.03854000000001179,
+                "afterP50Ms": 0.038250000000061846,
+                "changePercent": -0.752464971328104
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.03771200000005592,
+                "afterP50Ms": 0.04098099999987426,
+                "changePercent": 8.668328383043832
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.08569150000005266,
+            "afterP50Ms": 0.08591100000001006,
+            "changePercent": 0.2561514268711207,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.08461499999998523,
+                "afterP50Ms": 0.08441300000004048,
+                "changePercent": -0.23872835779091828
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.0859330000000682,
+                "afterP50Ms": 0.08682599999997365,
+                "changePercent": 1.0391816879484317
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.08545000000003711,
+                "afterP50Ms": 0.08499600000004648,
+                "changePercent": -0.5313048566301104
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.08373899999992318,
+                "afterP50Ms": 0.09092600000008133,
+                "changePercent": 8.58261980697732
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.090069000000085,
+                "afterP50Ms": 0.08798400000000584,
+                "changePercent": -2.3148919162832904
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.08728499999983796,
+                "afterP50Ms": 0.08385899999984758,
+                "changePercent": -3.9250730366004905
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "before": "plainA",
+        "after": "plainB",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.023655500000131724,
+            "afterP50Ms": 0.024877999999944223,
+            "changePercent": 5.167931347068078,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.02396100000032675,
+                "afterP50Ms": 0.024965999999949418,
+                "changePercent": 4.194315761483103
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.023020999999971536,
+                "afterP50Ms": 0.0224759999998696,
+                "changePercent": -2.367403675351243
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.02461799999991854,
+                "afterP50Ms": 0.024791999999933978,
+                "changePercent": 0.7067999025754057
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.0233499999999367,
+                "afterP50Ms": 0.02403299999969022,
+                "changePercent": 2.9250535321429183
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.02281300000004194,
+                "afterP50Ms": 0.02680400000008376,
+                "changePercent": 17.49441108155212
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.024918999999954394,
+                "afterP50Ms": 0.024963999999954467,
+                "changePercent": 0.180585095710728
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.03814050000005409,
+            "afterP50Ms": 0.03928899999999658,
+            "changePercent": 3.011234776525895,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.04005300000005718,
+                "afterP50Ms": 0.04008299999998144,
+                "changePercent": 0.07490075630842696
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.037598999999772786,
+                "afterP50Ms": 0.03681300000016563,
+                "changePercent": -2.0904811287850933
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.03861800000004223,
+                "afterP50Ms": 0.038495000000011714,
+                "changePercent": -0.31850432448697896
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.042606999999975415,
+                "afterP50Ms": 0.041784999999890715,
+                "changePercent": -1.9292604503606814
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.03766300000006595,
+                "afterP50Ms": 0.040931000000000495,
+                "changePercent": 8.67695085343394
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.03765800000019226,
+                "afterP50Ms": 0.03816199999982928,
+                "changePercent": 1.3383610378523647
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.0835380000000896,
+            "afterP50Ms": 0.08498650000001362,
+            "changePercent": 1.7339414397309794,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.0824480000001131,
+                "afterP50Ms": 0.08303700000010394,
+                "changePercent": 0.7143896759048696
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.0876429999998436,
+                "afterP50Ms": 0.08662499999991269,
+                "changePercent": -1.1615302989773535
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.08332500000005894,
+                "afterP50Ms": 0.08481699999992998,
+                "changePercent": 1.7905790577497527
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.08301400000004833,
+                "afterP50Ms": 0.08421799999996438,
+                "changePercent": 1.4503577708764093
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.08906900000010864,
+                "afterP50Ms": 0.0882090000000062,
+                "changePercent": -0.9655435674605028
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.08375100000012026,
+                "afterP50Ms": 0.08515600000009727,
+                "changePercent": 1.6775919093204639
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "before": "current",
+        "after": "plainA",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.024247000000059415,
+            "afterP50Ms": 0.023655500000131724,
+            "changePercent": -2.4394770484028605,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.023674000000028173,
+                "afterP50Ms": 0.02396100000032675,
+                "changePercent": 1.2123004152160055
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.022911000000021886,
+                "afterP50Ms": 0.023020999999971536,
+                "changePercent": 0.480118720045164
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.02482000000009066,
+                "afterP50Ms": 0.02461799999991854,
+                "changePercent": -0.8138597911820367
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.025806999999986147,
+                "afterP50Ms": 0.0233499999999367,
+                "changePercent": -9.520672685902143
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.023515999999972337,
+                "afterP50Ms": 0.02281300000004194,
+                "changePercent": -2.989453988481139
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.028457000000003063,
+                "afterP50Ms": 0.024918999999954394,
+                "changePercent": -12.432793337485638
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.03935250000006363,
+            "afterP50Ms": 0.03814050000005409,
+            "changePercent": -3.0798551553461118,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.04045500000006541,
+                "afterP50Ms": 0.04005300000005718,
+                "changePercent": -0.9936967000558128
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.03723400000035326,
+                "afterP50Ms": 0.037598999999772786,
+                "changePercent": 0.9802868330452297
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.037359000000151354,
+                "afterP50Ms": 0.03861800000004223,
+                "changePercent": 3.370004550137251
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.041077999999970416,
+                "afterP50Ms": 0.042606999999975415,
+                "changePercent": 3.72218705878109
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.038250000000061846,
+                "afterP50Ms": 0.03766300000006595,
+                "changePercent": -1.534640522862607
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.04098099999987426,
+                "afterP50Ms": 0.03765800000019226,
+                "changePercent": -8.108635708480005
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.08591100000001006,
+            "afterP50Ms": 0.0835380000000896,
+            "changePercent": -2.7621608407773057,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.08441300000004048,
+                "afterP50Ms": 0.0824480000001131,
+                "changePercent": -2.3278404984142798
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.08682599999997365,
+                "afterP50Ms": 0.0876429999998436,
+                "changePercent": 0.9409623843896986
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.08499600000004648,
+                "afterP50Ms": 0.08332500000005894,
+                "changePercent": -1.965974869389886
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.09092600000008133,
+                "afterP50Ms": 0.08301400000004833,
+                "changePercent": -8.701581505868427
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.08798400000000584,
+                "afterP50Ms": 0.08906900000010864,
+                "changePercent": 1.2331787598912625
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.08385899999984758,
+                "afterP50Ms": 0.08375100000012026,
+                "changePercent": -0.12878760744525763
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "adapterToNativeRatioChangePercent": -0.00782642526018229
+  },
+  "shortHistory": {
+    "report": "redis-count-short-control.json",
+    "operations": [
+      "read",
+      "count"
+    ],
+    "variantOrder": "fixed",
+    "rounds": 6,
+    "iterations": 300,
+    "warmup": 100,
+    "summary": [
+      {
+        "label": "legacy",
+        "nativeP50Ms": 0.025511499999993248,
+        "adapterP50Ms": 0.04130700000007437,
+        "repositoryP50Ms": 0.09883800000011433
+      },
+      {
+        "label": "current",
+        "nativeP50Ms": 0.025723499999912747,
+        "adapterP50Ms": 0.041065500000001975,
+        "repositoryP50Ms": 0.09894999999994525
+      },
+      {
+        "label": "plainA",
+        "nativeP50Ms": 0.02548249999995278,
+        "adapterP50Ms": 0.04087150000003703,
+        "repositoryP50Ms": 0.1037024999999403
+      },
+      {
+        "label": "plainB",
+        "nativeP50Ms": 0.02591199999994842,
+        "adapterP50Ms": 0.040699999999958436,
+        "repositoryP50Ms": 0.09637000000009266
+      }
+    ],
+    "comparisons": [
+      {
+        "before": "legacy",
+        "after": "current",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.025511499999993248,
+            "afterP50Ms": 0.025723499999912747,
+            "changePercent": 0.8309977849971784,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.025486999999884574,
+                "afterP50Ms": 0.025630999999975757,
+                "changePercent": 0.5649939188285602
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.025479000000132146,
+                "afterP50Ms": 0.025558999999930165,
+                "changePercent": 0.3139840645143277
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.02553600000010192,
+                "afterP50Ms": 0.025815999999849737,
+                "changePercent": 1.0964912270782445
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.02515199999993456,
+                "afterP50Ms": 0.025523000000021057,
+                "changePercent": 1.4750318069635115
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.025775999999950727,
+                "afterP50Ms": 0.02624100000002727,
+                "changePercent": 1.80400372469518
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.046034000000190645,
+                "afterP50Ms": 0.025982999999996537,
+                "changePercent": -43.556936177849124
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.04130700000007437,
+            "afterP50Ms": 0.041065500000001975,
+            "changePercent": -0.5846466702301267,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.04344100000002982,
+                "afterP50Ms": 0.040493999999966945,
+                "changePercent": -6.783913814278786
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.04105200000003606,
+                "afterP50Ms": 0.04081100000007609,
+                "changePercent": -0.5870603136503894
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.041562000000112675,
+                "afterP50Ms": 0.043155999999953565,
+                "changePercent": 3.8352341076862695
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.040545000000065556,
+                "afterP50Ms": 0.04080599999997503,
+                "changePercent": 0.6437291895648123
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.040727999999944586,
+                "afterP50Ms": 0.04139500000007956,
+                "changePercent": 1.6376939700841753
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.053734999999960564,
+                "afterP50Ms": 0.04131999999992786,
+                "changePercent": -23.104122080658453
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.09883800000011433,
+            "afterP50Ms": 0.09894999999994525,
+            "changePercent": 0.11331674035368611,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.10191400000007889,
+                "afterP50Ms": 0.1049239999999827,
+                "changePercent": 2.9534705731317334
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.0994660000001204,
+                "afterP50Ms": 0.09776299999998628,
+                "changePercent": -1.7121428429132224
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.09654199999999946,
+                "afterP50Ms": 0.10126500000001215,
+                "changePercent": 4.892171282978097
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.0957589999998163,
+                "afterP50Ms": 0.10013699999990422,
+                "changePercent": 4.571894025727419
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.09821000000010827,
+                "afterP50Ms": 0.0972910000000411,
+                "changePercent": -0.9357499237003908
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.29990399999996953,
+                "afterP50Ms": 0.09760000000005675,
+                "changePercent": -67.45625266749803
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "before": "plainA",
+        "after": "plainB",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.02548249999995278,
+            "afterP50Ms": 0.02591199999994842,
+            "changePercent": 1.6854704208630888,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.026226999999835243,
+                "afterP50Ms": 0.026086999999961336,
+                "changePercent": -0.5338010442474839
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.025513999999930093,
+                "afterP50Ms": 0.025304000000005544,
+                "changePercent": -0.8230775257706546
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.025208000000020547,
+                "afterP50Ms": 0.025832999999920503,
+                "changePercent": 2.47937162765568
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.02525900000000547,
+                "afterP50Ms": 0.025294000000030792,
+                "changePercent": 0.1385644721695778
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.027837999999974272,
+                "afterP50Ms": 0.02599099999997634,
+                "changePercent": -6.6348157195187945
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.025450999999975465,
+                "afterP50Ms": 0.02769100000000435,
+                "changePercent": 8.801225885155972
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.04087150000003703,
+            "afterP50Ms": 0.040699999999958436,
+            "changePercent": -0.41960779535480386,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.04089400000009391,
+                "afterP50Ms": 0.04138299999999617,
+                "changePercent": 1.1957744409965665
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.04059499999993932,
+                "afterP50Ms": 0.040705000000002656,
+                "changePercent": 0.27096933135484225
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.04084899999998015,
+                "afterP50Ms": 0.04042200000003504,
+                "changePercent": -1.0453132266281084
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.04092500000001564,
+                "afterP50Ms": 0.040415000000052714,
+                "changePercent": -1.2461820402265955
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.041670999999951164,
+                "afterP50Ms": 0.040694999999914216,
+                "changePercent": -2.3421564158241703
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.04067299999996976,
+                "afterP50Ms": 0.04078499999991436,
+                "changePercent": 0.2753669509126144
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.1037024999999403,
+            "afterP50Ms": 0.09637000000009266,
+            "changePercent": -7.07070707056422,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.11821299999996882,
+                "afterP50Ms": 0.09566000000017993,
+                "changePercent": -19.07827396292695
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.10273400000005495,
+                "afterP50Ms": 0.0955140000000938,
+                "changePercent": -7.0278583525972715
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.09878499999990709,
+                "afterP50Ms": 0.09703400000012152,
+                "changePercent": -1.7725363160269403
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.09529399999996713,
+                "afterP50Ms": 0.09680300000013631,
+                "changePercent": 1.5835204736601494
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.11784800000009454,
+                "afterP50Ms": 0.09593700000004901,
+                "changePercent": -18.592593849728424
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.10467099999982565,
+                "afterP50Ms": 0.114165999999841,
+                "changePercent": 9.07128048841721
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "before": "current",
+        "after": "plainA",
+        "variants": [
+          {
+            "variant": "native",
+            "beforeP50Ms": 0.025723499999912747,
+            "afterP50Ms": 0.02548249999995278,
+            "changePercent": -0.9368865044056429,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.025630999999975757,
+                "afterP50Ms": 0.026226999999835243,
+                "changePercent": 2.3253091953495675
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.025558999999930165,
+                "afterP50Ms": 0.025513999999930093,
+                "changePercent": -0.17606322626156912
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.025815999999849737,
+                "afterP50Ms": 0.025208000000020547,
+                "changePercent": -2.355128601769163
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.025523000000021057,
+                "afterP50Ms": 0.02525900000000547,
+                "changePercent": -1.0343611645001305
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.02624100000002727,
+                "afterP50Ms": 0.027837999999974272,
+                "changePercent": 6.085896116555545
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.025982999999996537,
+                "afterP50Ms": 0.025450999999975465,
+                "changePercent": -2.0474925913910758
+              }
+            ]
+          },
+          {
+            "variant": "adapter",
+            "beforeP50Ms": 0.041065500000001975,
+            "afterP50Ms": 0.04087150000003703,
+            "changePercent": -0.4724160182268178,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.040493999999966945,
+                "afterP50Ms": 0.04089400000009391,
+                "changePercent": 0.987800662140792
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.04081100000007609,
+                "afterP50Ms": 0.04059499999993932,
+                "changePercent": -0.5292690699477354
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.043155999999953565,
+                "afterP50Ms": 0.04084899999998015,
+                "changePercent": -5.345722495078076
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.04080599999997503,
+                "afterP50Ms": 0.04092500000001564,
+                "changePercent": 0.2916237809162503
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.04139500000007956,
+                "afterP50Ms": 0.041670999999951164,
+                "changePercent": 0.6667471913783585
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.04131999999992786,
+                "afterP50Ms": 0.04067299999996976,
+                "changePercent": -1.565827686251764
+              }
+            ]
+          },
+          {
+            "variant": "repository",
+            "beforeP50Ms": 0.09894999999994525,
+            "afterP50Ms": 0.1037024999999403,
+            "changePercent": 4.802930773115399,
+            "pairs": [
+              {
+                "round": 0,
+                "beforeP50Ms": 0.1049239999999827,
+                "afterP50Ms": 0.11821299999996882,
+                "changePercent": 12.665357782764964
+              },
+              {
+                "round": 1,
+                "beforeP50Ms": 0.09776299999998628,
+                "afterP50Ms": 0.10273400000005495,
+                "changePercent": 5.084745762782816
+              },
+              {
+                "round": 2,
+                "beforeP50Ms": 0.10126500000001215,
+                "afterP50Ms": 0.09878499999990709,
+                "changePercent": -2.449019898390137
+              },
+              {
+                "round": 3,
+                "beforeP50Ms": 0.10013699999990422,
+                "afterP50Ms": 0.09529399999996713,
+                "changePercent": -4.83637416733248
+              },
+              {
+                "round": 4,
+                "beforeP50Ms": 0.0972910000000411,
+                "afterP50Ms": 0.11784800000009454,
+                "changePercent": 21.129395319243073
+              },
+              {
+                "round": 5,
+                "beforeP50Ms": 0.09760000000005675,
+                "afterP50Ms": 0.10467099999982565,
+                "changePercent": 7.244877048939324
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "hardwareSensitivity": {
+    "description": "Same optimized production code and fixtures; only client CPU affinity changes P-core -> E-core -> original P-core. Redis remains on CPU 6. Three independent processes per phase.",
+    "runs": [
+      {
+        "label": "p-before",
+        "cpuAffinity": "4",
+        "comparison": {
+          "records": 10000,
+          "operation": "count",
+          "nativeP50Ms": 0.023857000000134576,
+          "adapterP50Ms": 0.040675999999621126,
+          "repositoryP50Ms": 0.08783099999982369,
+          "adapterOverheadUs": 16.81899999948655,
+          "repositoryOverheadUs": 63.97399999968911,
+          "repositoryToNativeRatio": 3.6815609674027847
+        },
+        "perProcess": [
+          {
+            "round": 0,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.0423680000000104,
+                "p95Ms": 0.06542100000001483,
+                "p99Ms": 0.4158340000001317,
+                "meanMs": 0.057215329400000084,
+                "sequentialOpsPerSec": 17477.83348425498,
+                "cpuUserUsPerOperation": 32.2944,
+                "cpuSystemUsPerOperation": 4.442,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.0840370000000803,
+                "p95Ms": 0.14546100000006845,
+                "p99Ms": 0.9961249999998927,
+                "meanMs": 0.12005490380000133,
+                "sequentialOpsPerSec": 8329.522313106789,
+                "cpuUserUsPerOperation": 88.0376,
+                "cpuSystemUsPerOperation": 7.8358,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.023315999999795167,
+                "p95Ms": 0.029166000000259373,
+                "p99Ms": 0.10906599999998434,
+                "meanMs": 0.029064858799999455,
+                "sequentialOpsPerSec": 34405.80967143796,
+                "cpuUserUsPerOperation": 10.935,
+                "cpuSystemUsPerOperation": 5.5016,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 1,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.09556099999986145,
+                "p95Ms": 0.2741089999999531,
+                "p99Ms": 0.9883499999998548,
+                "meanMs": 0.14927132160000056,
+                "sequentialOpsPerSec": 6699.210466426233,
+                "cpuUserUsPerOperation": 111.3954,
+                "cpuSystemUsPerOperation": 8.6906,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.023857000000134576,
+                "p95Ms": 0.03356700000040291,
+                "p99Ms": 0.10869000000002416,
+                "meanMs": 0.029677323599998272,
+                "sequentialOpsPerSec": 33695.760894020044,
+                "cpuUserUsPerOperation": 10.942,
+                "cpuSystemUsPerOperation": 4.9804,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.040675999999621126,
+                "p95Ms": 0.06577000000015687,
+                "p99Ms": 0.28651099999979124,
+                "meanMs": 0.0554260835999974,
+                "sequentialOpsPerSec": 18042.04690370811,
+                "cpuUserUsPerOperation": 31.0126,
+                "cpuSystemUsPerOperation": 5.353,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 2,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.02673400000003312,
+                "p95Ms": 0.03816099999994549,
+                "p99Ms": 0.12365799999997762,
+                "meanMs": 0.0340781311999994,
+                "sequentialOpsPerSec": 29344.332121123407,
+                "cpuUserUsPerOperation": 13.3892,
+                "cpuSystemUsPerOperation": 5.819,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.03910000000018954,
+                "p95Ms": 0.06059699999991608,
+                "p99Ms": 0.16651600000000144,
+                "meanMs": 0.04778955460000166,
+                "sequentialOpsPerSec": 20925.074702411337,
+                "cpuUserUsPerOperation": 27.4934,
+                "cpuSystemUsPerOperation": 7.1058,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.08783099999982369,
+                "p95Ms": 0.16211400000020149,
+                "p99Ms": 0.6653410000003532,
+                "meanMs": 0.12182150440000014,
+                "sequentialOpsPerSec": 8208.731331346116,
+                "cpuUserUsPerOperation": 89.9006,
+                "cpuSystemUsPerOperation": 7.4182,
+                "sampleCount": 5000
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "e",
+        "cpuAffinity": "16",
+        "comparison": {
+          "records": 10000,
+          "operation": "count",
+          "nativeP50Ms": 0.060048999999935404,
+          "adapterP50Ms": 0.09605800000008458,
+          "repositoryP50Ms": 0.2046680000003107,
+          "adapterOverheadUs": 36.00900000014917,
+          "repositoryOverheadUs": 144.6190000003753,
+          "repositoryToNativeRatio": 3.4083498476332807
+        },
+        "perProcess": [
+          {
+            "round": 0,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.1017460000000483,
+                "p95Ms": 0.13870100000031016,
+                "p99Ms": 0.36712899999997717,
+                "meanMs": 0.11906479639999944,
+                "sequentialOpsPerSec": 8398.788140874902,
+                "cpuUserUsPerOperation": 83.5226,
+                "cpuSystemUsPerOperation": 14.5164,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.2046680000003107,
+                "p95Ms": 0.32038900000043213,
+                "p99Ms": 0.9893429999997352,
+                "meanMs": 0.2531780483999988,
+                "sequentialOpsPerSec": 3949.7895110562226,
+                "cpuUserUsPerOperation": 193.964,
+                "cpuSystemUsPerOperation": 21.9108,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.06516000000010536,
+                "p95Ms": 0.08482000000003609,
+                "p99Ms": 0.2084740000000238,
+                "meanMs": 0.07219066760000678,
+                "sequentialOpsPerSec": 13852.206015613936,
+                "cpuUserUsPerOperation": 32.3414,
+                "cpuSystemUsPerOperation": 15.584,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 1,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.21647399999983463,
+                "p95Ms": 0.3546120000000883,
+                "p99Ms": 0.8088399999996909,
+                "meanMs": 0.25925757839999886,
+                "sequentialOpsPerSec": 3857.1678643743912,
+                "cpuUserUsPerOperation": 203.3924,
+                "cpuSystemUsPerOperation": 19.8962,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.05135000000018408,
+                "p95Ms": 0.07506899999998495,
+                "p99Ms": 0.230797000000166,
+                "meanMs": 0.06268034980000084,
+                "sequentialOpsPerSec": 15953.963294569658,
+                "cpuUserUsPerOperation": 27.7474,
+                "cpuSystemUsPerOperation": 16.8844,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.0903280000002269,
+                "p95Ms": 0.13385199999993347,
+                "p99Ms": 0.3087210000003324,
+                "meanMs": 0.106586267400008,
+                "sequentialOpsPerSec": 9382.071672020338,
+                "cpuUserUsPerOperation": 68.7486,
+                "cpuSystemUsPerOperation": 16.8918,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 2,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.060048999999935404,
+                "p95Ms": 0.08394799999996394,
+                "p99Ms": 0.22369099999991704,
+                "meanMs": 0.06933334779999782,
+                "sequentialOpsPerSec": 14423.073913647531,
+                "cpuUserUsPerOperation": 36.5212,
+                "cpuSystemUsPerOperation": 16.3326,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.09605800000008458,
+                "p95Ms": 0.15655900000001566,
+                "p99Ms": 0.37604000000010274,
+                "meanMs": 0.11340587099999994,
+                "sequentialOpsPerSec": 8817.885627808464,
+                "cpuUserUsPerOperation": 72.1398,
+                "cpuSystemUsPerOperation": 16.7482,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.20404599999983475,
+                "p95Ms": 0.3078850000001694,
+                "p99Ms": 0.6746890000003987,
+                "meanMs": 0.24105907279999947,
+                "sequentialOpsPerSec": 4148.360766448623,
+                "cpuUserUsPerOperation": 186.7184,
+                "cpuSystemUsPerOperation": 21.3166,
+                "sampleCount": 5000
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "p-after",
+        "cpuAffinity": "4",
+        "comparison": {
+          "records": 10000,
+          "operation": "count",
+          "nativeP50Ms": 0.02342899999985093,
+          "adapterP50Ms": 0.03994300000022122,
+          "repositoryP50Ms": 0.08469000000013693,
+          "adapterOverheadUs": 16.514000000370288,
+          "repositoryOverheadUs": 61.261000000286,
+          "repositoryToNativeRatio": 3.6147509497065937
+        },
+        "perProcess": [
+          {
+            "round": 0,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.041279000000031374,
+                "p95Ms": 0.05563299999994342,
+                "p99Ms": 0.14940999999998894,
+                "meanMs": 0.04883990880000044,
+                "sequentialOpsPerSec": 20475.05870854515,
+                "cpuUserUsPerOperation": 30.1322,
+                "cpuSystemUsPerOperation": 6.7568,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.08326499999998305,
+                "p95Ms": 0.1327209999999468,
+                "p99Ms": 0.5047630000001391,
+                "meanMs": 0.1095277386000013,
+                "sequentialOpsPerSec": 9130.107247553344,
+                "cpuUserUsPerOperation": 86.363,
+                "cpuSystemUsPerOperation": 7.192,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.0231300000000374,
+                "p95Ms": 0.027045999999700143,
+                "p99Ms": 0.10388600000032966,
+                "meanMs": 0.0283835127999987,
+                "sequentialOpsPerSec": 35231.720860148285,
+                "cpuUserUsPerOperation": 9.8352,
+                "cpuSystemUsPerOperation": 6.7294,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 1,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.09189599999990605,
+                "p95Ms": 0.1457069999999021,
+                "p99Ms": 0.47072000000002845,
+                "meanMs": 0.11843641939999948,
+                "sequentialOpsPerSec": 8443.34880323142,
+                "cpuUserUsPerOperation": 96.8888,
+                "cpuSystemUsPerOperation": 6.2484,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.02342899999985093,
+                "p95Ms": 0.028407000000015614,
+                "p99Ms": 0.07504799999992429,
+                "meanMs": 0.027942937399999708,
+                "sequentialOpsPerSec": 35787.21827577119,
+                "cpuUserUsPerOperation": 12.0494,
+                "cpuSystemUsPerOperation": 4.2164,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.03994300000022122,
+                "p95Ms": 0.057392000000163534,
+                "p99Ms": 0.1831619999998111,
+                "meanMs": 0.049190325600003144,
+                "sequentialOpsPerSec": 20329.20066705019,
+                "cpuUserUsPerOperation": 29.463,
+                "cpuSystemUsPerOperation": 6.4222,
+                "sampleCount": 5000
+              }
+            ]
+          },
+          {
+            "round": 2,
+            "timings": [
+              {
+                "operation": "count",
+                "variant": "native",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.024903999999992266,
+                "p95Ms": 0.03090199999996912,
+                "p99Ms": 0.07718899999997575,
+                "meanMs": 0.02905496920000039,
+                "sequentialOpsPerSec": 34417.52056649871,
+                "cpuUserUsPerOperation": 12.991,
+                "cpuSystemUsPerOperation": 4.4866,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "adapter",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 0,
+                "p50Ms": 0.03774100000009639,
+                "p95Ms": 0.05541900000002897,
+                "p99Ms": 0.17441699999994853,
+                "meanMs": 0.04561493860000082,
+                "sequentialOpsPerSec": 21922.642684429306,
+                "cpuUserUsPerOperation": 26.0914,
+                "cpuSystemUsPerOperation": 6.465,
+                "sampleCount": 5000
+              },
+              {
+                "operation": "count",
+                "variant": "repository",
+                "redisCommands": [
+                  "hLen"
+                ],
+                "contextChildren": 1,
+                "p50Ms": 0.08469000000013693,
+                "p95Ms": 0.14017800000010538,
+                "p99Ms": 0.3774869999999737,
+                "meanMs": 0.10928963300000023,
+                "sequentialOpsPerSec": 9149.998701157665,
+                "cpuUserUsPerOperation": 85.3202,
+                "cpuSystemUsPerOperation": 8.49,
+                "sampleCount": 5000
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "adapterECoreToPMeanRatio": 2.383011448920786,
+    "adapterSlowdownPercent": 138.3011448920786
+  },
+  "diagnostics": {
+    "coverage": [
+      {
+        "block": "10000-0-count-adapter",
+        "iterations": 10,
+        "dateCalls": []
+      },
+      {
+        "block": "10000-0-count-native",
+        "iterations": 10,
+        "dateCalls": []
+      },
+      {
+        "block": "10000-0-count-repository",
+        "iterations": 10,
+        "dateCalls": []
+      },
+      {
+        "block": "10000-0-equality-adapter",
+        "iterations": 10,
+        "dateCalls": [
+          {
+            "function": "getDate",
+            "calls": 400
+          },
+          {
+            "function": "setDate",
+            "calls": 400
+          },
+          {
+            "function": "set",
+            "calls": 200
+          },
+          {
+            "function": "cachedDateFormat",
+            "calls": 600
+          },
+          {
+            "function": "dateFromFormat",
+            "calls": 200
+          },
+          {
+            "function": "safeParseInt",
+            "calls": 1400
+          },
+          {
+            "function": "bindDateToString",
+            "calls": 200
+          },
+          {
+            "function": "twoDigitPad",
+            "calls": 1200
+          },
+          {
+            "function": "formatDate",
+            "calls": 200
+          },
+          {
+            "function": "parseDate",
+            "calls": 400
+          }
+        ]
+      },
+      {
+        "block": "10000-0-equality-native",
+        "iterations": 10,
+        "dateCalls": []
+      },
+      {
+        "block": "10000-0-equality-repository",
+        "iterations": 10,
+        "dateCalls": [
+          {
+            "function": "getDate",
+            "calls": 400
+          },
+          {
+            "function": "setDate",
+            "calls": 400
+          },
+          {
+            "function": "set",
+            "calls": 200
+          },
+          {
+            "function": "cachedDateFormat",
+            "calls": 600
+          },
+          {
+            "function": "dateFromFormat",
+            "calls": 200
+          },
+          {
+            "function": "safeParseInt",
+            "calls": 1400
+          },
+          {
+            "function": "bindDateToString",
+            "calls": 200
+          },
+          {
+            "function": "twoDigitPad",
+            "calls": 1200
+          },
+          {
+            "function": "formatDate",
+            "calls": 200
+          },
+          {
+            "function": "parseDate",
+            "calls": 400
+          }
+        ]
+      }
+    ],
+    "profiles": [
+      {
+        "mode": "current",
+        "block": "10000-0-count-adapter",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 367.199
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 67.107
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 24.633
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 11.191
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 9.598
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 7.869
+          },
+          {
+            "function": "",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/node_modules/@redis/client/dist/lib/client/commands-queue.js",
+            "sampledSelfMs": 4.645
+          },
+          {
+            "function": "keys",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 4.132
+          },
+          {
+            "function": "raw",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/lib/cjs/redis/adapter.cjs",
+            "sampledSelfMs": 4.012
+          },
+          {
+            "function": "runMicrotasks",
+            "url": "",
+            "sampledSelfMs": 3.95
+          },
+          {
+            "function": "nextTick",
+            "url": "node:internal/process/task_queues",
+            "sampledSelfMs": 3.355
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/node_modules/@decaf-ts/logging/lib/cjs/environment.cjs",
+            "sampledSelfMs": 3.217
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      },
+      {
+        "mode": "current",
+        "block": "10000-0-count-native",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 251.491
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 7.222
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 5.846
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 5.749
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 4.474
+          },
+          {
+            "function": "addCommand",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/node_modules/@redis/client/dist/lib/client/commands-queue.js",
+            "sampledSelfMs": 2.946
+          },
+          {
+            "function": "runRedisNativeBenchmark",
+            "url": "file:///tmp/decaf-redis-native-vYBVWo/harness.cjs",
+            "sampledSelfMs": 2.466
+          },
+          {
+            "function": "doWrite",
+            "url": "node:internal/streams/writable",
+            "sampledSelfMs": 1.333
+          },
+          {
+            "function": "clearTimeout",
+            "url": "node:timers",
+            "sampledSelfMs": 1.331
+          },
+          {
+            "function": "commandsToWrite",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/node_modules/@redis/client/dist/lib/client/commands-queue.js",
+            "sampledSelfMs": 1.325
+          },
+          {
+            "function": "runMicrotasks",
+            "url": "",
+            "sampledSelfMs": 1.101
+          },
+          {
+            "function": "nextTick",
+            "url": "node:internal/process/task_queues",
+            "sampledSelfMs": 1.034
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      },
+      {
+        "mode": "current",
+        "block": "10000-0-count-repository",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 466.014
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 113.286
+          },
+          {
+            "function": "flags",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+            "sampledSelfMs": 74.906
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 56.923
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 56.476
+          },
+          {
+            "function": "context",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+            "sampledSelfMs": 54.595
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 42.729
+          },
+          {
+            "function": "",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 30.054
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 17.85
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/lib/cjs/repository/Context.cjs",
+            "sampledSelfMs": 16.408
+          },
+          {
+            "function": "flags",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/lib/cjs/redis/adapter.cjs",
+            "sampledSelfMs": 12.312
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/lib/cjs/repository/Context.cjs",
+            "sampledSelfMs": 10.22
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      },
+      {
+        "mode": "legacy",
+        "block": "10000-0-count-adapter",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 335.315
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 75.222
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 24.198
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 15.996
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 7.839
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 7.563
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/node_modules/@decaf-ts/logging/lib/cjs/environment.cjs",
+            "sampledSelfMs": 6.419
+          },
+          {
+            "function": "keys",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 4.782
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 4.764
+          },
+          {
+            "function": "onStreamRead",
+            "url": "node:internal/stream_base_commons",
+            "sampledSelfMs": 3.736
+          },
+          {
+            "function": "timeout",
+            "url": "node:internal/abort_controller",
+            "sampledSelfMs": 3.313
+          },
+          {
+            "function": "addEventListener",
+            "url": "node:internal/event_target",
+            "sampledSelfMs": 3.183
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      },
+      {
+        "mode": "legacy",
+        "block": "10000-0-count-native",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 236.731
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 8.35
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 6.989
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 6.088
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 5.641
+          },
+          {
+            "function": "",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/node_modules/@redis/client/dist/lib/client/index.js",
+            "sampledSelfMs": 2.675
+          },
+          {
+            "function": "runRedisNativeBenchmark",
+            "url": "file:///tmp/decaf-redis-native-M8kfTd/harness.cjs",
+            "sampledSelfMs": 2.244
+          },
+          {
+            "function": "nextTick",
+            "url": "node:internal/process/task_queues",
+            "sampledSelfMs": 2.088
+          },
+          {
+            "function": "timeout",
+            "url": "node:internal/abort_controller",
+            "sampledSelfMs": 1.882
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 1.846
+          },
+          {
+            "function": "",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/node_modules/@redis/client/dist/lib/client/commands-queue.js",
+            "sampledSelfMs": 1.345
+          },
+          {
+            "function": "timeout",
+            "url": "node:internal/abort_controller",
+            "sampledSelfMs": 1.234
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      },
+      {
+        "mode": "legacy",
+        "block": "10000-0-count-repository",
+        "iterations": 10000,
+        "topSelfSamples": [
+          {
+            "function": "(idle)",
+            "url": "",
+            "sampledSelfMs": 456.843
+          },
+          {
+            "function": "(garbage collector)",
+            "url": "",
+            "sampledSelfMs": 116.928
+          },
+          {
+            "function": "flags",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+            "sampledSelfMs": 76.744
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 63.763
+          },
+          {
+            "function": "context",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/core/lib/cjs/persistence/Adapter.cjs",
+            "sampledSelfMs": 62.155
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 46.164
+          },
+          {
+            "function": "writeUtf8String",
+            "url": "",
+            "sampledSelfMs": 37.973
+          },
+          {
+            "function": "",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/node_modules/typed-object-accumulator/lib/cjs/accumulator.cjs",
+            "sampledSelfMs": 30.429
+          },
+          {
+            "function": "(program)",
+            "url": "",
+            "sampledSelfMs": 20.978
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/lib/cjs/repository/Context.cjs",
+            "sampledSelfMs": 19.765
+          },
+          {
+            "function": "flags",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/integrations/lib/cjs/redis/adapter.cjs",
+            "sampledSelfMs": 16.641
+          },
+          {
+            "function": "get",
+            "url": "file:///home/tvenceslau/local-workspace/decaf-ts/db-decorators/lib/cjs/repository/Context.cjs",
+            "sampledSelfMs": 10.677
+          }
+        ],
+        "note": "CPU sampling diagnostics only; profiler overhead excluded from latency comparisons; inspector control frames omitted."
+      }
+    ]
+  },
+  "unchangedHotspot": {
+    "description": "The count CPU profiles show context/cache lookup, exception handling and Redis I/O. RedisAdapter.activeLock checks transactionLock; the absent key is obtained through exception-based Context.getOrUndefined. This path is unchanged by the date work.",
+    "source": [
+      "src/redis/adapter.ts:210",
+      "../core/src/persistence/Context.ts:105",
+      "../db-decorators/src/repository/Context.ts:151"
+    ]
+  },
+  "verification": {
+    "build": "npm run build: passed",
+    "lint": "changed benchmark runners/harness/tests: passed",
+    "redisSuitesPassed": 19,
+    "redisTestsPassed": 100,
+    "failed": 0,
+    "command": "REDIS_URL=redis://127.0.0.1:16379 NODE_OPTIONS=--experimental-vm-modules jest --watchman=false --runInBand (19 Redis unit/integration suites)",
+    "resultAndCommandAssertions": "Passed in every audit run. Date call coverage is zero in all count variants; equality adapter/repository coverage contains date calls as a positive control."
+  },
+  "reproduction": {
+    "steady": "REDIS_URL=redis://localhost:6379 taskset -c CLIENT_CPU node bin/benchmark-redis-count.cjs --baseline-ref e535b840bd0f6bde0c9894d434df412112cdddff --module ../decorator-validation --rounds 6 --warmup 3000 --iterations 5000",
+    "short": "Same command with --operations read,count --variant-order fixed --warmup 100 --iterations 300 --out workdocs/benchmarks/redis-count-short-control.json",
+    "profile": "node bin/benchmark-redis-native.cjs --operations count --sizes 10000 --warmup 3000 --iterations 10000 --repeat 1 --operation-profile-dir /tmp/count-cpu",
+    "coverage": "node bin/benchmark-redis-native.cjs --operations count,equality --sizes 10000 --warmup 1000 --iterations 10 --repeat 1 --operation-coverage-dir /tmp/count-calls",
+    "hardware": "Repeat count-only production runs with taskset -c 4, then taskset -c 16, then taskset -c 4; warmup 3000, iterations 5000, repeat 3. Choose CPU IDs appropriate to the host; the audit records available CPU affinity."
+  },
+  "commitsCreated": 0
+}

@@ -72,7 +72,16 @@ export interface KeycloakIdentityProviderConfig {
   config?: Record<string, string>;
 }
 
+export interface KeycloakProtocolMapper {
+  id: string;
+  name: string;
+  protocol: string;
+  protocolMapper: string;
+  config: Record<string, string>;
+}
+
 export interface KeycloakRealmConfig {
+  clientRoles?: Record<string, string>;
   realm?: string;
   enabled?: boolean;
   displayName?: string;
@@ -154,6 +163,8 @@ export interface KeycloakBrokerSetupConfig {
   adminApiUser?: KeycloakUser;
   realmApiUser?: KeycloakUser;
   client: KeycloakClientConfig;
+  /** Settings merged into the built-in client roles protocol mapper. */
+  clientRoles?: Record<string, string>;
   broker: KeycloakBrokerIdentityProviderConfig;
   realmConfig?: KeycloakRealmConfig;
   useCompositeRoles?: boolean;
@@ -167,6 +178,8 @@ export interface KeycloakSetupConfig {
   adminApiUser?: KeycloakUser;
   realmApiUser?: KeycloakUser;
   client: KeycloakClientConfig;
+  /** Settings merged into the built-in client roles protocol mapper. */
+  clientRoles?: Record<string, string>;
   identityProvider?: KeycloakIdentityProviderConfig;
   realmConfig?: KeycloakRealmConfig;
   /**

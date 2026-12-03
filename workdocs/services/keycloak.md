@@ -71,9 +71,46 @@ await service.setupOrganization(setupConfig);
 Use the delegated methods when you only need one change:
 
 - `addRealm`, `editRealm`, `removeRealm`
+- `setClientRoles`
 - `addUserToRealm`, `editUser`, `removeUserFromRealm`
 - `addRealmRolesToUser`, `addClientRolesToUser`
 - `deleteAdminApiUser`
+
+### Client role claims (Keycloak 26)
+
+Configure the built-in `roles` client scope's `client roles` mapper when creating
+a realm through `addRealm`, `KeycloakRealmService.createRealm`, or
+`setupOrganization`:
+
+```ts
+setupConfig.clientRoles = {
+  "id.token.claim": "true",
+  "userinfo.token.claim": "true",
+};
+await service.initialize(setupConfig);
+await service.addRealm("acme", { displayName: "Acme" });
+```
+
+`KeycloakSetupConfig.clientRoles` accepts any mapper attribute as a string key
+and string value (`Record<string, string>`). Realm creation merges the supplied
+attributes into the existing mapper configuration. When `clientRoles` is omitted,
+the mapper retains Keycloak's defaults. `setupOrganization(config)` uses the
+provided setup config's `clientRoles`.
+
+When calling `KeycloakRealmService.createRealm` directly, include `clientRoles`
+in its existing realm payload argument alongside fields such as `displayName`.
+The service applies these settings to the mapper after creating the realm and
+excludes them from the realm POST body.
+
+For an existing realm, pass the settings explicitly:
+`await service.setClientRoles("acme", { "userinfo.token.claim": "false" })`.
+The method preserves all mapper attributes that were not supplied. These settings
+configure claims; use `addClientRolesToUser` to grant roles to users.
+
+The test Compose files pin Keycloak `26.8.2`, use `KC_BOOTSTRAP_ADMIN_*`, and probe
+health on management port `9000`. The standalone test container is named
+`decaf-keycloak-test`, uses a separate Compose project of the same name, and
+listens on host port `8180`.
 
 ## Logging And Errors
 

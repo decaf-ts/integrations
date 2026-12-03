@@ -1,0 +1,141 @@
+{
+  "date": "2026-11-20T20:51:25.378Z",
+  "scope": "Resolved metadata lookup caching in decoration; no production changes in downstream validation, core or adapters.",
+  "builds": [
+    {
+      "module": "decoration",
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "module": "decorator-validation",
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "module": "core",
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "module": "for-nano",
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "module": "for-typeorm",
+      "command": "npm run build",
+      "status": "passed"
+    },
+    {
+      "module": "integrations",
+      "command": "npm run build",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "module": "decoration",
+      "passed": 169,
+      "failed": 0,
+      "skipped": 0,
+      "suitesPassed": 24,
+      "suitesSkipped": 0,
+      "command": "jest --watchman=false --runInBand (all configured tests)"
+    },
+    {
+      "module": "decorator-validation",
+      "passed": 436,
+      "failed": 0,
+      "skipped": 6,
+      "suitesPassed": 38,
+      "suitesSkipped": 0,
+      "command": "jest --watchman=false --runInBand (all configured tests)"
+    },
+    {
+      "module": "core",
+      "passed": 758,
+      "failed": 0,
+      "skipped": 3,
+      "suitesPassed": 119,
+      "suitesSkipped": 1,
+      "command": "jest --watchman=false --runInBand (all configured tests)",
+      "rerun": {
+        "suites": 1,
+        "passed": 7,
+        "environment": "Unprivileged UID 65534 Node 24 Docker container; workspace mounted read-only; seven filesystem tests rerun."
+      }
+    },
+    {
+      "module": "for-nano",
+      "passed": 152,
+      "failed": 0,
+      "skipped": 39,
+      "suitesPassed": 31,
+      "suitesSkipped": 2,
+      "command": "jest --watchman=false --runInBand (all configured tests)"
+    },
+    {
+      "module": "for-typeorm",
+      "passed": 271,
+      "failed": 0,
+      "skipped": 47,
+      "suitesPassed": 51,
+      "suitesSkipped": 3,
+      "command": "jest --watchman=false --runInBand (all configured tests)"
+    },
+    {
+      "module": "integrations/redis",
+      "passed": 98,
+      "failed": 0,
+      "skipped": 0,
+      "suitesPassed": 19,
+      "suitesSkipped": 0,
+      "command": "19 Redis unit/integration suites selected explicitly; REDIS_URL=redis://127.0.0.1:16379 NODE_OPTIONS=--experimental-vm-modules jest --watchman=false --runInBand"
+    }
+  ],
+  "totalPassed": 1884,
+  "unresolvedFailed": 0,
+  "lint": {
+    "module": "decoration and benchmark runner/fixture",
+    "status": "passed"
+  },
+  "environmentIssue": {
+    "id": "metadata-cache-verification/inotify-001",
+    "owner": "metadata cache downstream verification",
+    "status": "resolved",
+    "cause": "Host UID exhausted inotify instances; core fs.watch raised EMFILE. Source behavior unchanged.",
+    "evidence": [
+      {
+        "test": "FilesystemAdapter mirrors changes across adapters using filesystem watchers",
+        "failure": "Error: EMFILE: too many open files, watch '/tmp/decaf-fs-tests-7ALie1/fs-adapter-1795207343990-mirror'\n    at FSWatcher.<computed> (node:internal/fs/watchers:321:19)\n    at watch (node:fs:2548:36)\n    at FilesystemAdapter.startRootWatcher (/home/tvenceslau/local-workspace/decaf-ts/core/src/fs/FilesystemAdapter.ts:206:31)\n    at FilesystemAdapter.ensureWatching (/home/tvenceslau/local-workspace/decaf-ts/core/src/fs/FilesystemAdapter.ts:179:10)\n    at FilesystemAdapter.initialize (/home/tvenceslau/local-workspace/decaf-ts/core/src/fs/FilesystemAdapter.ts:107:5)\n    at createAdapter (/home/tvenceslau/local-workspace/decaf-ts/core/tests/unit/filesystem-adapter.test.ts:58:5)\n    at Object.<anonymous> (/home/tvenceslau/local-workspace/decaf-ts/core/tests/unit/filesystem-adapter.test.ts:351:22)"
+      }
+    ],
+    "resolution": "All seven filesystem-adapter tests passed as UID 65534 in a disposable container using the same source and linked modules."
+  },
+  "linkedModules": [
+    {
+      "module": "decoration",
+      "version": "0.20.2"
+    },
+    {
+      "module": "decorator-validation",
+      "version": "1.25.0"
+    },
+    {
+      "module": "core",
+      "version": "0.37.0"
+    },
+    {
+      "module": "for-nano",
+      "version": "0.17.0"
+    },
+    {
+      "module": "for-typeorm",
+      "version": "0.17.0"
+    }
+  ],
+  "benchmarkedMetadataCjsSha256": "b2a57cc11da53f680460c8616c87698e889e952888162c2febed41c2ad6f3372",
+  "uncachedBenchmarkFixtureSha256": "11bb57a1075bad48449b6a7a98f14a495c58938e5b062ec106211984a11231e3",
+  "commitsCreated": 0
+}
