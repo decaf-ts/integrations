@@ -38,6 +38,9 @@ Options:
       --template-source <s>
                           Local directory, .tar.gz, or github:owner/repo#ref
       --template-path <p> Subdirectory inside a GitHub template repository
+      --template-integrity <sha256>
+                          Expected tree digest; required for a non-default
+                          --template-ref so the download can be verified
       --offline           Use the template cache or the embedded fallback
       --cache-dir <path>  Template cache root (default: ~/.cache/decaf/plugin-templates)
   -h, --help              Show this help
@@ -92,6 +95,9 @@ function parseArgs(argv: string[]): ParsedArgs {
         break;
       case "--template-path":
         options.templatePath = argv[++index];
+        break;
+      case "--template-integrity":
+        options.templateIntegrity = argv[++index];
         break;
       case "--cache-dir":
         options.cacheDir = argv[++index];

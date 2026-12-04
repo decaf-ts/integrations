@@ -65,6 +65,10 @@ export interface ScaffoldOptions {
   templateIntegrity?: string;
   /** Embedded fallback template root, when the host ships one. */
   embeddedTemplateRoot?: string;
+  /** Downloaded-archive cap in bytes for remote template sources. */
+  maxDownloadBytes?: number;
+  /** Decompressed-archive cap in bytes for remote and tarball templates. */
+  maxUncompressedBytes?: number;
   /** Custom `fetch` implementation for template downloads. */
   fetchImpl?: typeof fetch;
   /** Pre-built template source; bypasses template selection. */
@@ -205,6 +209,8 @@ export async function planScaffold(
       embeddedRoot: options.embeddedTemplateRoot,
       integrity: options.templateIntegrity,
       fetchImpl: options.fetchImpl,
+      maxDownloadBytes: options.maxDownloadBytes,
+      maxUncompressedBytes: options.maxUncompressedBytes,
     });
   const template = await source.resolve({
     ref: options.templateRef,

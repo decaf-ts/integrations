@@ -17,10 +17,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../../../src/plugins/cli/cli";
+import { computeTemplateDigest } from "../../../../src/plugins/cli/template-source";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INTEGRATIONS_ROOT = resolve(HERE, "../../../..");
 const TEMPLATE_ROOT = resolve(INTEGRATIONS_ROOT, "templates/plugin/v2");
+const TEMPLATE_DIGEST = computeTemplateDigest(TEMPLATE_ROOT);
 
 const dirs: string[] = [];
 
@@ -152,7 +154,7 @@ describe("runCli writes", () => {
     expect(capture.out.join("\n")).toContain("(embedded)");
   });
 
-  it("fails loudly for an uncached custom template ref offline", async () => {
+  it("requires --template-integrity for an uncached custom template ref offline", async () => {
     const cwd = tempDir();
     const cacheDir = tempDir();
     const capture = io(cwd);
@@ -163,7 +165,34 @@ describe("runCli writes", () => {
 
     expect(code).toBe(1);
     expect(capture.err.join("\n")).toContain("v9.9.9");
+    expect(capture.err.join("\n")).toContain(
+      "requires an explicit SHA-256 integrity digest"
+    );
+    expect(existsSync(join(cwd, "notes"))).toBe(false);
+  });
+
+  it("parses --template-integrity and reaches the offline not-cached path", async () => {
+    const cwd = tempDir();
+    const cacheDir = tempDir();
+    const capture = io(cwd);
+    const code = await runCli(
+      [
+        "--offline",
+        "--template-ref",
+        "v9.9.9",
+        "--template-integrity",
+        TEMPLATE_DIGEST,
+        "--cache-dir",
+        cacheDir,
+        "notes",
+      ],
+      capture.io
+    );
+
+    expect(code).toBe(1);
+    expect(capture.err.join("\n")).toContain("v9.9.9");
     expect(capture.err.join("\n")).toContain("not cached");
+    expect(capture.err.join("\n")).not.toContain("explicit SHA-256");
     expect(existsSync(join(cwd, "notes"))).toBe(false);
   });
 });

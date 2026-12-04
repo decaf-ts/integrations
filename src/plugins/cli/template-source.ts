@@ -213,9 +213,35 @@ export interface TemplateSourceSelection extends TemplateSourceOptions {
   fetchImpl?: typeof fetch;
   /** Network timeout in milliseconds. */
   timeoutMs?: number;
+  /** Downloaded-archive cap; defaults to {@link MAX_TEMPLATE_DOWNLOAD_BYTES}. */
+  maxDownloadBytes?: number;
+  /** Decompressed-archive cap; defaults to {@link MAX_TEMPLATE_UNCOMPRESSED_BYTES}. */
+  maxUncompressedBytes?: number;
 }
 
 const TAR_BLOCK = 512;
+
+/**
+ * @description Default cap for a downloaded template archive.
+ * @summary Bounds the compressed bytes read from a remote template source so a
+ * hostile or broken endpoint cannot exhaust memory before decompression runs.
+ * Override it per source with `maxDownloadBytes`.
+ * @constant
+ * @type {number}
+ * @memberOf module:create-decaf-plugin
+ */
+export const MAX_TEMPLATE_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+
+/**
+ * @description Default cap for the decompressed template archive.
+ * @summary Bounds the tar stream produced by `gunzipSync`, stopping a gzip bomb
+ * regardless of the compressed download size. Override it per source with
+ * `maxUncompressedBytes`.
+ * @constant
+ * @type {number}
+ * @memberOf module:create-decaf-plugin
+ */
+export const MAX_TEMPLATE_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 
 /**
  * @description Computes the hex SHA-256 of a string or byte buffer.
@@ -322,8 +348,31 @@ export function readTemplateManifest(root: string): TemplateManifest {
   return manifest;
 }
 
+/**
+ * @description Normalizes a value into a safe template-cache path segment.
+ * @summary Replaces disallowed characters with underscores, then rejects an
+ * empty result, `.`, `..`, or a leading dot so a repository or ref value cannot
+ * escape the cache root.
+ * @param {string} value Raw repository, ref, or path segment.
+ * @returns {string} The sanitized cache segment.
+ * @throws {PluginError} When the sanitized segment is empty, `.`, `..`, or
+ * starts with a dot.
+ * @function cacheSegment
+ */
 function cacheSegment(value: string): string {
-  return value.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const segment = value.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  if (
+    !segment ||
+    segment === "." ||
+    segment === ".." ||
+    segment.startsWith(".")
+  ) {
+    throw new PluginError(
+      `Invalid template cache segment "${value}"; segments must be non-empty ` +
+        `and may not be "." or ".." or start with a dot`
+    );
+  }
+  return segment;
 }
 
 function defaultCacheRoot(explicit?: string): string {
@@ -497,6 +546,77 @@ function safeRelativePath(name: string): string | undefined {
 }
 
 /**
+ * @description Detects the Node buffer-size error raised by `gunzipSync`.
+ * @summary Matches the `ERR_BUFFER_TOO_LARGE` code or a "larger than" message so
+ * an exceeded decompression cap is reported as a template error.
+ * @param {unknown} error Thrown decompression error.
+ * @returns {boolean} `true` when the error represents an exceeded output cap.
+ * @function isBufferTooLarge
+ */
+function isBufferTooLarge(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const candidate = error as { code?: string; message?: string };
+  return (
+    candidate.code === "ERR_BUFFER_TOO_LARGE" ||
+    /larger than/i.test(candidate.message ?? "")
+  );
+}
+
+/**
+ * @description Reads a fetch response body while enforcing a byte cap.
+ * @summary Streams the body when the runtime exposes a reader, so an oversized
+ * response stops before it is fully buffered. Falls back to `arrayBuffer()`
+ * for responses without a stream (for example the injected fetch used by
+ * tests), still rejecting a body larger than `maxBytes`.
+ * @param {Response} response Fetch response.
+ * @param {number} maxBytes Maximum accepted body size in bytes.
+ * @returns {Promise<Uint8Array>} The response body.
+ * @throws {PluginError} When the declared or actual body exceeds `maxBytes`.
+ * @function readResponseCapped
+ * @memberOf module:create-decaf-plugin
+ */
+async function readResponseCapped(
+  response: Response,
+  maxBytes: number
+): Promise<Uint8Array> {
+  const declared = Number(
+    response.headers?.get?.("content-length") ?? Number.NaN
+  );
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new PluginError(
+      `Template download exceeds the ${maxBytes}-byte limit (content-length ${declared})`
+    );
+  }
+  const body = response.body as ReadableStream<Uint8Array> | null | undefined;
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new PluginError(
+          `Template download exceeds the ${maxBytes}-byte limit`
+        );
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > maxBytes) {
+    throw new PluginError(
+      `Template download exceeds the ${maxBytes}-byte limit`
+    );
+  }
+  return bytes;
+}
+
+/**
  * @description Extracts a `.tar.gz` buffer into a destination directory.
  * @summary A small, dependency-free tar reader that understands ustar names,
  * PAX extended headers, GNU long names/links, and directory/file/symlink
@@ -505,12 +625,29 @@ function safeRelativePath(name: string): string | undefined {
  * created when they stay inside the destination.
  * @param {Uint8Array} buffer Gzipped tarball bytes.
  * @param {string} destination Directory to extract into (created if missing).
+ * @param {number} [maxUncompressedBytes] Decompressed-size cap; defaults to
+ * {@link MAX_TEMPLATE_UNCOMPRESSED_BYTES}.
  * @returns {void}
+ * @throws {PluginError} When the decompressed archive exceeds the cap.
  * @function extractTarGz
  * @memberOf module:create-decaf-plugin
  */
-export function extractTarGz(buffer: Uint8Array, destination: string): void {
-  const tar = gunzipSync(buffer);
+export function extractTarGz(
+  buffer: Uint8Array,
+  destination: string,
+  maxUncompressedBytes: number = MAX_TEMPLATE_UNCOMPRESSED_BYTES
+): void {
+  let tar: Buffer;
+  try {
+    tar = gunzipSync(buffer, { maxOutputLength: maxUncompressedBytes });
+  } catch (error: unknown) {
+    if (isBufferTooLarge(error)) {
+      throw new PluginError(
+        `Template archive exceeds the ${maxUncompressedBytes}-byte uncompressed limit`
+      );
+    }
+    throw error;
+  }
   const entries = readTarEntries(tar);
   const names = entries.map((entry) => entry.name).filter(Boolean);
   const tops = new Set(names.map((name) => name.split("/")[0]));
@@ -650,6 +787,8 @@ export interface LocalTarballTemplateSourceConfig {
   ref?: string;
   /** Expected SHA-256 digest for the extracted tree. */
   integrity?: string;
+  /** Decompressed-size cap; defaults to {@link MAX_TEMPLATE_UNCOMPRESSED_BYTES}. */
+  maxUncompressedBytes?: number;
 }
 
 /**
@@ -671,6 +810,7 @@ export class LocalTarballTemplateSource extends BaseTemplateSource {
   private readonly tarball: string;
   private readonly cacheRoot: string;
   private readonly expected?: string;
+  private readonly maxUncompressedBytes: number;
 
   /**
    * @description Creates a local tarball template source.
@@ -684,6 +824,8 @@ export class LocalTarballTemplateSource extends BaseTemplateSource {
     const bytes = readFileSync(this.tarball);
     this.ref = config.ref ?? `sha256:${sha256Hex(bytes).slice(0, 16)}`;
     this.expected = config.integrity;
+    this.maxUncompressedBytes =
+      config.maxUncompressedBytes ?? MAX_TEMPLATE_UNCOMPRESSED_BYTES;
   }
 
   /**
@@ -705,7 +847,11 @@ export class LocalTarballTemplateSource extends BaseTemplateSource {
       }
       const temp = mkdtempSync(join(this.cacheRoot, ".tmp-"));
       try {
-        extractTarGz(readFileSync(this.tarball), temp);
+        extractTarGz(
+          readFileSync(this.tarball),
+          temp,
+          this.maxUncompressedBytes
+        );
         rmSync(cacheDir, { recursive: true, force: true });
         mkdirSync(dirname(cacheDir), { recursive: true });
         renameSync(temp, cacheDir);
@@ -736,6 +882,35 @@ export class LocalTarballTemplateSource extends BaseTemplateSource {
 }
 
 /**
+ * @description Validates a GitHub `owner/repo` selector before it is used in a
+ * download URL or cache path.
+ * @summary Both segments must be non-empty, must not be `.`, `..`, or start
+ * with a dot, and may contain only letters, digits, `.`, `_`, and `-`.
+ * @param {string} repo Candidate repository selector.
+ * @returns {void}
+ * @throws {PluginError} When `repo` is not a safe `owner/repo` pair.
+ * @function assertGithubRepo
+ */
+function assertGithubRepo(repo: string): void {
+  const segments = repo?.split("/") ?? [];
+  if (
+    segments.length !== 2 ||
+    segments.some(
+      (segment) =>
+        !segment ||
+        segment === "." ||
+        segment === ".." ||
+        segment.startsWith(".") ||
+        /[^a-zA-Z0-9._-]/.test(segment)
+    )
+  ) {
+    throw new PluginError(
+      `GitHub template repo must be "owner/repo" with safe segments; got "${repo}"`
+    );
+  }
+}
+
+/**
  * @description Configuration for a {@link GithubTemplateSource}.
  * @interface GithubTemplateSourceConfig
  * @memberOf module:create-decaf-plugin
@@ -757,6 +932,10 @@ export interface GithubTemplateSourceConfig {
   timeoutMs?: number;
   /** Embedded fallback template root. */
   embeddedRoot?: string;
+  /** Downloaded-archive cap; defaults to {@link MAX_TEMPLATE_DOWNLOAD_BYTES}. */
+  maxDownloadBytes?: number;
+  /** Decompressed-archive cap; defaults to {@link MAX_TEMPLATE_UNCOMPRESSED_BYTES}. */
+  maxUncompressedBytes?: number;
 }
 
 /**
@@ -764,7 +943,11 @@ export interface GithubTemplateSourceConfig {
  * @summary Resolves from the cache, then the network, then (for the default
  * request) the embedded template. Integrity is verified when an expected digest
  * is known, and network failures fall back to the cache or embedded copy when
- * possible.
+ * possible. The embedded `integrity.json` manifest is trusted only when the
+ * resolved root equals the explicit `embeddedRoot` anchor; an unanchored
+ * fallback reports `verified: false`. A non-default ref must be covered by the
+ * pinned integrity manifest or supplied with an explicit digest, otherwise
+ * resolution fails before the download.
  * @class GithubTemplateSource
  * @extends BaseTemplateSource
  * @memberOf module:create-decaf-plugin
@@ -781,19 +964,17 @@ export class GithubTemplateSource extends BaseTemplateSource {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly embeddedRoot?: string;
+  private readonly maxDownloadBytes: number;
+  private readonly maxUncompressedBytes: number;
 
   /**
    * @description Creates a GitHub template source.
    * @param {GithubTemplateSourceConfig} config Source configuration.
-   * @throws {PluginError} When `repo` is not `owner/repo`.
+   * @throws {PluginError} When `repo` is not a safe `owner/repo` pair.
    */
   constructor(config: GithubTemplateSourceConfig) {
     super();
-    if (!config.repo || !config.repo.includes("/")) {
-      throw new PluginError(
-        `GitHub template repo must be "owner/repo"; got "${config.repo}"`
-      );
-    }
+    assertGithubRepo(config.repo);
     this.repo = config.repo;
     this.path = config.path;
     this.ref = config.ref ?? DEFAULT_TEMPLATE_SOURCE.ref;
@@ -803,6 +984,10 @@ export class GithubTemplateSource extends BaseTemplateSource {
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.timeoutMs = config.timeoutMs ?? 30_000;
     this.embeddedRoot = config.embeddedRoot;
+    this.maxDownloadBytes =
+      config.maxDownloadBytes ?? MAX_TEMPLATE_DOWNLOAD_BYTES;
+    this.maxUncompressedBytes =
+      config.maxUncompressedBytes ?? MAX_TEMPLATE_UNCOMPRESSED_BYTES;
   }
 
   private cacheDir(ref: string): string {
@@ -815,9 +1000,10 @@ export class GithubTemplateSource extends BaseTemplateSource {
 
   private expectedFor(ref: string): string | undefined {
     if (this.expected) return this.expected;
+    if (!this.embeddedRoot) return undefined;
     try {
-      const embedded = resolveEmbeddedTemplateRoot(this.embeddedRoot);
-      const manifest = readIntegrityManifest(embedded);
+      const anchored = resolveEmbeddedTemplateRoot(this.embeddedRoot);
+      const manifest = readIntegrityManifest(anchored);
       return manifest[`${this.repo}@${ref}`];
     } catch {
       return undefined;
@@ -832,9 +1018,25 @@ export class GithubTemplateSource extends BaseTemplateSource {
     );
   }
 
+  /**
+   * @description Resolves the embedded fallback template and its integrity.
+   * @summary Embedded-tree verification trusts `integrity.json` only when the
+   * resolved root equals the explicit `embeddedRoot` anchor. When no anchor is
+   * configured, or the resolved root differs from it, the manifest is not
+   * trusted and the resolution reports `verified: false` instead of claiming a
+   * digest match for an unanchored tree.
+   * @param {string} ref Ref recorded on the resolution.
+   * @param {string} reason Why the embedded fallback was chosen.
+   * @returns {TemplateResolution} The embedded resolution and integrity state.
+   * @method
+   */
   private embedded(ref: string, reason: string): TemplateResolution {
     const root = resolveEmbeddedTemplateRoot(this.embeddedRoot);
-    const expected = readIntegrityManifest(root)[`embedded:v2`];
+    const anchoredRoot = this.embeddedRoot ? resolve(this.embeddedRoot) : undefined;
+    const expected =
+      anchoredRoot && anchoredRoot === root
+        ? readIntegrityManifest(root)[`embedded:v2`]
+        : undefined;
     const integrity = verifyIntegrity(root, expected, `embedded template v2`);
     return this.remember({
       root,
@@ -876,11 +1078,19 @@ export class GithubTemplateSource extends BaseTemplateSource {
    * are used.
    * @param {TemplateSourceOptions} [options] Per-call overrides.
    * @returns {Promise<TemplateResolution>} The resolved template.
-   * @throws {PluginError} When offline with no cache, integrity fails, or the
-   * download fails with no fallback.
+   * @throws {PluginError} When offline with no cache, a non-default ref has no
+   * explicit or manifest-pinned digest, integrity fails, or the download fails
+   * with no fallback.
    */
   async resolve(options: TemplateSourceOptions = {}): Promise<TemplateResolution> {
     const ref = options.ref ?? this.ref;
+    if (!this.isDefaultRequest(ref) && !this.expectedFor(ref)) {
+      throw new PluginError(
+        `Custom template ref "${this.repo}@${ref}" requires an explicit ` +
+          `SHA-256 integrity digest (--template-integrity) because it is not ` +
+          `covered by the pinned integrity manifest`
+      );
+    }
     if (!options.offline) {
       const cached = this.fromCache(ref);
       if (cached) return cached;
@@ -910,8 +1120,8 @@ export class GithubTemplateSource extends BaseTemplateSource {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} for ${url}`);
       }
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      extractTarGz(bytes, temp);
+      const bytes = await readResponseCapped(response, this.maxDownloadBytes);
+      extractTarGz(bytes, temp, this.maxUncompressedBytes);
       const root = this.path ? join(temp, this.path) : temp;
       assertTemplateRoot(root, `${this.repo}@${ref}`);
       const staging = mkdtempSync(join(this.cacheRoot, ".stage-"));
@@ -954,7 +1164,9 @@ export class GithubTemplateSource extends BaseTemplateSource {
     } catch (error: unknown) {
       if (
         error instanceof PluginError &&
-        /integrity check failed/i.test(error.message)
+        /(integrity check failed|exceeds the \d+-byte .*limit)/i.test(
+          error.message
+        )
       ) {
         throw error;
       }
@@ -1025,6 +1237,8 @@ export function createTemplateSource(
       fetchImpl: selection.fetchImpl,
       timeoutMs: selection.timeoutMs,
       embeddedRoot: selection.embeddedRoot,
+      maxDownloadBytes: selection.maxDownloadBytes,
+      maxUncompressedBytes: selection.maxUncompressedBytes,
     });
   }
   if (source) {
@@ -1046,6 +1260,7 @@ export function createTemplateSource(
         cacheRoot: selection.cacheRoot,
         ref: selection.ref,
         integrity: selection.integrity,
+        maxUncompressedBytes: selection.maxUncompressedBytes,
       });
     }
     throw new PluginError(
@@ -1061,6 +1276,8 @@ export function createTemplateSource(
     fetchImpl: selection.fetchImpl,
     timeoutMs: selection.timeoutMs,
     embeddedRoot: selection.embeddedRoot,
+    maxDownloadBytes: selection.maxDownloadBytes,
+    maxUncompressedBytes: selection.maxUncompressedBytes,
   });
 }
 
