@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/integrations",
-  "version": "0.18.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "lib/esm/index.js",
   "types": "lib/types/index.d.mts",
