@@ -19,6 +19,8 @@
 - `@decaf-ts/integrations/shared/http`
 - `@decaf-ts/integrations/loader`
 - `@decaf-ts/integrations/plugins`
+- `@decaf-ts/integrations/plugins/sdk`
+- `@decaf-ts/integrations/plugins/cli`
 - `@decaf-ts/integrations/plugins/kibana`
 - `@decaf-ts/integrations/plugins/superset`
 
@@ -33,10 +35,38 @@
 - Redis (and Redis-compatible, e.g. DragonflyDB) persistence adapter: `RedisAdapter`, query statement/paginator, pub/sub event dispatch, and a `RedisContextLock` backing `@transactional()`.
 - ERPNext v15 persistence adapter: `ERPNextAdapter` over the Frappe REST resource API, seed doctype models (e.g. `ERPNextCustomer`), `ERPNextRepository` via `Repository.forModel(...)`, model services, and config-injectable recurring-capable payment providers (Stripe, SIBS+MBWAY, GoCardless, Bizum) — see [ERPNext adapter](#erpnext-adapter).
 - SFTP client helpers for list/download/delete over an SSH connection (used by the `core.devops.ftp` graph node).
+- Generic plugin authoring SDK (`./plugins/sdk`: decorator-scanning `definePlugin`/`defineBundle`, contribution models/catalog, in-memory test utilities, and `BundledSkillProvider`) and the v2 plugin scaffolder (`./plugins/cli`: `planScaffold`/`scaffoldPlugin`/`runCli`, pinned GitHub template with SHA-256 integrity, cache, and offline embedded fallback) — the `create-decaf-plugin`/`decaf-plugin` bins ship here; the former root `create-decaf-plugin` package is retired. See [Plugin authoring SDK and scaffolder](#plugin-authoring-sdk-and-scaffolder).
 - BI dashboard embed plugins (Kibana + Superset) with a shared DOM-free `DashboardEmbedPlugin` contract. The Kibana plugin is generated source + installer; the Superset plugin is a patch-and-build strategy that modifies Superset's internal embedded frontend and SDK source. Both expose the exact same API and are org-agnostic (no space switching).
 - Namespaced credential management: `Credential` model + `CredentialService` storing secret values encrypted at rest via the model-backed `ModelSecretService`, plus the namespace RLS template/bootstrap (`RlsBootstrapService`, `runAsPrincipal`) — see [Credentials and namespace RLS](#credentials-and-namespace-rls).
 - Filesystem-backed `FsSecretService` (encrypted `decaf.fs-secret.v1` envelopes, never enumerable) with `InfraCredentialBootstrap.ensure()` for infrastructure credentials — see [Credentials and namespace RLS](#credentials-and-namespace-rls).
 - Plain undecorated service classes for every comms/devops/io/blob/secret/HTTP service: construct them directly and boot with an explicit `await instance.boot(config)`, or — on the graph-node path — boot Environment-hermetically with `bootWithoutEnvironment(service, config)` — see [Constructing and booting services](#constructing-and-booting-services).
+
+## Plugin authoring SDK and scaffolder
+
+`@decaf-ts/integrations` owns the generic, host-agnostic authoring surface for Decaf plugins, next to the existing `./plugins` backend contract:
+
+- **`@decaf-ts/integrations/plugins/sdk`** re-exports the standalone plugin API from `@decaf-ts/ui-decorators/plugin` and adds decorator-scanning `definePlugin`/`defineBundle`/`registerContributions`, contribution models and catalog helpers, in-memory test utilities, and `BundledSkillProvider`/`createBundledSkillProvider`. Runtime imports are limited to `@decaf-ts/ui-decorators/plugin`; the `./backend` contract is type-only, so this subpath does not pull in a plugin host runtime or the heavier integrations peers.
+- **`@decaf-ts/integrations/plugins/cli`** is the v2 plugin scaffolder. It exports `planScaffold`, `scaffoldPlugin`, and `runCli` for programmatic use and installs the `create-decaf-plugin` / `decaf-plugin` bins.
+
+```bash
+npx --package @decaf-ts/integrations create-decaf-plugin my-plugin \
+  --description "My Decaf plugin"
+npx --package @decaf-ts/integrations decaf-plugin @decaf-ts/notes \
+  --id notes --offline
+```
+
+### Template source and integrity
+
+The CLI renders templates as data, not embedded strings:
+
+- **Default source.** `github:decaf-ts/decaf-plugin-templates#v2.0.0` at path `plugin/v2` (`DEFAULT_TEMPLATE_SOURCE`). `--template-source` accepts a local directory, a `.tar.gz`, or `github:owner/repo#ref`; `--template-path` selects a subdirectory inside a GitHub template repo; `--template-ref` pins a tag or commit sha and defaults to the CLI pin.
+- **Integrity.** Every resolved tree is verified against a SHA-256 tree digest from `integrity.json` (algorithm `sha256`). The resolved ref, repo/path, digest, `pluginApiVersion`, and `sdkRange` are recorded in the generated `.decaf-scaffold.json`. An integrity mismatch is a hard error, never a silent fallback.
+- **Cache.** Fetched and cached trees live under `~/.cache/decaf/plugin-templates/<owner>/<repo>/<ref>`; override the root with `--cache-dir` or `DECAF_PLUGIN_TEMPLATE_CACHE`. A cached tree is reused before a network fetch.
+- **Offline / fallback.** `--offline` uses the cache; when the pinned default ref is not cached, it falls back to the embedded template under `templates/plugin/v2` and records `fallback: true` plus the reason. Network failures for the default ref fall back the same way; a non-default source uses its cache if present, otherwise errors.
+- **Safety.** Templates are inert files: no template script runs, and the rendered `package.json` is validated against the `decaf.harness.plugin` manifest before anything is written.
+- **Retired root package.** The former root `create-decaf-plugin/` workspace is gone; the `create-decaf-plugin` bin name is preserved by this package.
+
+The embedded template and the pinned GitHub template are content-addressed by the same digest in `integrity.json`, so the same ref produces the same file tree whether it came from the network, the cache, or the embedded fallback.
 
 ## Communication, DevOps, and IO services
 

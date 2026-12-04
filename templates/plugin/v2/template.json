@@ -1,0 +1,55 @@
+{
+  "schema": "decaf.plugin.template.v2",
+  "pluginApiVersion": 2,
+  "sdkRange": "^0.18.0",
+  "integrationsRange": "^0.18.0",
+  "uiDecoratorsRange": "^0.25.0",
+  "variables": {
+    "packageName": {
+      "required": true,
+      "description": "Published npm package name."
+    },
+    "pluginId": {
+      "required": true,
+      "description": "Validated plugin id used in the decaf.harness.plugin manifest."
+    },
+    "description": {
+      "required": true,
+      "description": "Human-readable package description."
+    },
+    "className": {
+      "required": true,
+      "description": "PascalCase prefix for generated classes."
+    },
+    "variableName": {
+      "required": true,
+      "description": "camelCase prefix for generated values."
+    },
+    "fileBase": {
+      "required": true,
+      "description": "kebab-case prefix for generated file names."
+    }
+  },
+  "files": {
+    "package.json": "package.json.tmpl",
+    "tsconfig.json": "tsconfig.json.tmpl",
+    "jest.config.cjs": "jest.config.cjs.tmpl",
+    "eslint.config.js": "eslint.config.js.tmpl",
+    ".gitignore": "gitignore.tmpl",
+    "src/index.ts": "src/index.ts.tmpl",
+    "src/backend/index.ts": "src/backend/index.ts.tmpl",
+    "src/ui/index.ts": "src/ui/index.ts.tmpl",
+    "src/shared/{{fileBase}}-panel.model.ts": "src/shared/{{fileBase}}-panel.model.ts.tmpl",
+    "src/shared/{{fileBase}}-page.model.ts": "src/shared/{{fileBase}}-page.model.ts.tmpl",
+    "src/shared/{{fileBase}}-locale.model.ts": "src/shared/{{fileBase}}-locale.model.ts.tmpl",
+    "src/shared/plugin.ts": "src/shared/plugin.ts.tmpl",
+    "src/shared/index.ts": "src/shared/shared-index.ts.tmpl",
+    "src/shared/i18n/en.json": "src/shared/i18n/en.json.tmpl",
+    "tests/unit/{{fileBase}}.test.ts": "tests/unit/{{fileBase}}.test.ts.tmpl",
+    "theme/{{fileBase}}.css": "theme/{{fileBase}}.css.tmpl",
+    "assets/.gitkeep": "assets/.gitkeep",
+    "skills/.gitkeep": "skills/.gitkeep",
+    "README.md": "README.md.tmpl",
+    "AGENTS.md": "AGENTS.md.tmpl"
+  }
+}

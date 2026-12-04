@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/integrations",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "main": "lib/esm/index.js",
   "types": "lib/types/index.d.mts",
@@ -620,6 +620,28 @@
         "default": "./lib/cjs/plugins/superset/index.cjs"
       },
       "default": "./lib/esm/plugins/superset/index.js"
+    },
+    "./plugins/sdk": {
+      "import": {
+        "types": "./lib/types/plugins/sdk/index.d.mts",
+        "default": "./lib/esm/plugins/sdk/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/sdk/index.d.cts",
+        "default": "./lib/cjs/plugins/sdk/index.cjs"
+      },
+      "default": "./lib/esm/plugins/sdk/index.js"
+    },
+    "./plugins/cli": {
+      "import": {
+        "types": "./lib/types/plugins/cli/index.d.mts",
+        "default": "./lib/esm/plugins/cli/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/cli/index.d.cts",
+        "default": "./lib/cjs/plugins/cli/index.cjs"
+      },
+      "default": "./lib/esm/plugins/cli/index.js"
     }
   },
   "scripts": {
@@ -848,5 +870,17 @@
     "@decaf-ts/logging": "^0.30.3",
     "@decaf-ts/transactional-decorators": "^0.15.0",
     "@decaf-ts/ui-decorators": "^0.25.0"
-  }
+  },
+  "bin": {
+    "create-decaf-plugin": "./bin/create-decaf-plugin.mjs",
+    "decaf-plugin": "./bin/create-decaf-plugin.mjs"
+  },
+  "files": [
+    "lib",
+    "dist",
+    "bin/create-decaf-plugin.mjs",
+    "templates",
+    "README.md",
+    "LICENSE.md"
+  ]
 }

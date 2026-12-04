@@ -1,0 +1,15 @@
+import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
+import { {{className}}Locale } from "./{{fileBase}}-locale.model.js";
+import { {{className}}PageModel } from "./{{fileBase}}-page.model.js";
+import { {{className}}PanelModel } from "./{{fileBase}}-panel.model.js";
+
+export const {{variableName}}Bundle = defineBundle({
+  name: "{{pluginId}}",
+  contributions: [
+    {{className}}PanelModel,
+    {{className}}PageModel,
+    {{className}}Locale,
+  ],
+});
+
+export default {{variableName}}Bundle;

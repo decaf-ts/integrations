@@ -1,0 +1,14 @@
+import type { BackendPluginContext } from "@decaf-ts/integrations/plugins";
+import "../shared/plugin.js";
+export * from "../shared/index.js";
+
+export function registerBackend(context: BackendPluginContext): void {
+  context.effect(
+    context.registerTheme({
+      kind: "theme",
+      id: "{{pluginId}}",
+      name: "{{pluginId}}",
+      stylesheets: ["./theme/{{fileBase}}.css"],
+    })
+  );
+}

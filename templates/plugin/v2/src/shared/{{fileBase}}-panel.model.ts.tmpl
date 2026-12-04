@@ -1,0 +1,20 @@
+import { Model } from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { panel } from "@decaf-ts/ui-decorators/plugin";
+
+@panel({
+  id: "{{pluginId}}.panel",
+  slot: "sidebar.right.pane.tab",
+  title: "{{pluginId}}.title",
+  order: 10,
+  weight: 1,
+  width: "md",
+  collapsible: true,
+})
+@uimodel("ngx-decaf-form")
+export class {{className}}PanelModel extends Model {
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "{{pluginId}}.title" })
+  title!: string;
+}

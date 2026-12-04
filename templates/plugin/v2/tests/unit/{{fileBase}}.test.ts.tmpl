@@ -1,0 +1,32 @@
+import {
+  assertContribution,
+  assertNoContribution,
+  createMockPluginContext,
+  runBundle,
+} from "@decaf-ts/integrations/plugins/sdk";
+import { describe, expect, it } from "@jest/globals";
+import { {{variableName}}Bundle } from "../../src/shared/plugin.js";
+
+describe("{{pluginId}} plugin", () => {
+  it("registers its decorator-authored contributions", async () => {
+    const context = createMockPluginContext({ pluginId: "{{pluginId}}" });
+    const { catalog } = await runBundle({{variableName}}Bundle, context);
+
+    assertContribution(catalog, {
+      kind: "panel",
+      id: "{{pluginId}}.panel",
+    });
+    assertContribution(catalog, {
+      kind: "page",
+      id: "{{pluginId}}",
+    });
+    assertNoContribution(catalog, {
+      kind: "theme",
+      id: "{{pluginId}}",
+    });
+    expect(catalog.catalogRevision).toBe(1);
+
+    context.disposeAll();
+    expect(context.registry.contributions).toHaveLength(0);
+  });
+});

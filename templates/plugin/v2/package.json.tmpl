@@ -1,0 +1,63 @@
+{
+  "name": "{{packageName}}",
+  "version": "0.1.0",
+  "description": "{{descriptionJson}}",
+  "type": "module",
+  "main": "./dist/backend/index.js",
+  "types": "./dist/backend/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "theme", "assets", "skills"],
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": {{pluginApiVersion}},
+        "id": "{{pluginId}}",
+        "capabilities": ["panels", "pages", "theme", "i18n", "models"]
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "test": "jest --runInBand --config jest.config.cjs",
+    "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": ["decaf", "harness", "plugin", "{{pluginId}}"],
+  "license": "MPL-2.0 OR AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@decaf-ts/decoration": "^0.20.2",
+    "@decaf-ts/decorator-validation": "^1.25.0",
+    "@decaf-ts/integrations": "{{sdkRange}}",
+    "@decaf-ts/ui-decorators": "{{uiDecoratorsRange}}"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "globals": "^17.0.0",
+    "jest": "^30.0.0",
+    "ts-jest": "^29.0.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

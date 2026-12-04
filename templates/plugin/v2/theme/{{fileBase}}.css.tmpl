@@ -1,0 +1,17 @@
+/* Host token overrides apply only while this theme is active. */
+:root[data-harness-plugin-theme="{{pluginId}}"] {
+  --dsw-alias-bg-base: #0f1115;
+  --dsw-alias-label-primary: #f4f6fb;
+  --dsw-alias-border-l3: #2a2f3a;
+  --dsh-surface-raised: #161b24;
+}
+
+/* Plugin-owned DOM and plugin-private tokens. */
+[data-plugin-id="{{pluginId}}"] {
+  --ds-plugin-{{pluginId}}-accent: #7c5cff;
+}
+
+[data-plugin-id="{{pluginId}}"] .{{fileBase}}-card {
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 8px;
+}
