@@ -31,7 +31,17 @@ import {
   deserializeSecretPayload,
   type SerializedSecretPayload,
 } from "../core";
-import { Secret } from "./Secret";
+import {
+  SECRET_KDF_LEGACY,
+  SECRET_KDF_PEPPERED,
+  buildSecretAad,
+  decryptSecretEnvelope,
+  deriveSecretKey,
+  encryptSecretEnvelope,
+  type PepperMaterial,
+} from "../core";
+import { Secret, type SecretEncryptionMetadata } from "./Secret";
+import { SecretPepperService } from "./SecretPepperService";
 import {
   Context,
   ContextLock,
@@ -86,9 +96,46 @@ export class ModelSecretService extends ClientBasedSecretService<
 > {
   readonly provider: SecretProvider = "model";
   private cryptoService!: CryptoService;
+  private pepperServiceInstance?: SecretPepperService;
 
   constructor() {
     super();
+  }
+
+  private async pepperService(): Promise<SecretPepperService | undefined> {
+    if (this.config.pepper?.enabled === false) return undefined;
+    if (this.pepperServiceInstance) return this.pepperServiceInstance;
+    const options = this.config.pepper ?? {};
+    const service = new SecretPepperService();
+    await service.boot(
+      {
+        provider: "model",
+        keySecret: options.keySecret ?? this.config.keySecret,
+        keyId: options.keyId ?? this.config.keyId,
+        scope: options.scope ?? "global",
+        tenantId: options.tenantId,
+      },
+      options.repository
+    );
+    this.pepperServiceInstance = service;
+    return service;
+  }
+
+  private async activePepper(): Promise<PepperMaterial | undefined> {
+    const service = await this.pepperService();
+    if (!service) return undefined;
+    return service.getActive();
+  }
+
+  private async pepperById(pepperId: string): Promise<PepperMaterial> {
+    const service = await this.pepperService();
+    if (!service) {
+      throw new SecretError(
+        "SECRET_PEPPER_MISSING",
+        `Secret ciphertext requires pepper '${pepperId}' but pepper support is disabled`
+      );
+    }
+    return service.getById(pepperId);
   }
 
   /**
@@ -168,26 +215,37 @@ export class ModelSecretService extends ClientBasedSecretService<
 
     const normalizedName = normalizeSecretName(name);
     const serialized = serializeSecretPayload(value);
-    const derivedKey = await this.cryptoService.deriveKeyFromSecret(
-      this.config.keySecret as string
+    const aad = buildSecretAad(normalizedName, options.aad);
+    const pepper = await this.activePepper();
+    const extracted = await deriveSecretKey(
+      this.cryptoService,
+      this.config.keySecret as string,
+      undefined,
+      pepper?.value
     );
-    const extracted = this.cryptoService.extractKeyFromDerivedKey(derivedKey);
-    const { encryptedData, metadata } = await this.cryptoService.encryptPayload(
+    const { encryptedData, metadata } = await encryptSecretEnvelope(
       JSON.stringify(serialized),
       this.config.keyId || DEFAULT_KEY_ID,
-      extracted.key
+      extracted.key,
+      aad
     );
+    const encryption: SecretEncryptionMetadata = {
+      keyId: metadata.keyId,
+      iv: metadata.iv,
+      salt: extracted.salt,
+      aad,
+      kdf: pepper ? SECRET_KDF_PEPPERED : SECRET_KDF_LEGACY,
+      ...(pepper
+        ? { pepperId: pepper.id, pepperVersion: pepper.version }
+        : {}),
+    };
 
     const now = new Date();
     const secret = new Secret({
       name: normalizedName,
       provider: this.provider,
       encryptedPayload: encryptedData,
-      encryption: {
-        keyId: metadata.keyId,
-        iv: metadata.iv,
-        salt: extracted.salt,
-      },
+      encryption,
       contentType: options.contentType,
       tags: options.tags,
       enabled: true,
@@ -302,21 +360,7 @@ export class ModelSecretService extends ClientBasedSecretService<
       throw new NotFoundError(`Secret "${normalizedName}" not found`);
     }
 
-    const derivedKey = await this.cryptoService.deriveKeyFromSecret(
-      this.config.keySecret as string,
-      existing.encryption?.salt
-    );
-    let decryptedValue: string;
-    try {
-      decryptedValue = await this.cryptoService.decryptPayload(
-        existing.encryptedPayload,
-        this.cryptoService.extractKeyFromDerivedKey(derivedKey).key
-      );
-    } catch (error) {
-      throw new InternalError(
-        `Failed to decrypt secret "${normalizedName}": ${(error as Error).message}`
-      );
-    }
+    const decryptedValue = await this.decryptRow(existing, normalizedName);
 
     let payload: SerializedSecretPayload;
     try {
@@ -328,6 +372,55 @@ export class ModelSecretService extends ClientBasedSecretService<
     }
 
     return deserializeSecretPayload(payload) as T;
+  }
+
+  private async decryptionKey(
+    row: Secret
+  ): Promise<{ key: string; aad?: string }> {
+    const encryption = row.encryption ?? ({} as SecretEncryptionMetadata);
+    const kdf = encryption.kdf ?? SECRET_KDF_LEGACY;
+    if (kdf === SECRET_KDF_PEPPERED) {
+      if (!encryption.pepperId) {
+        throw new SecretError(
+          "SECRET_PEPPER_MISSING",
+          `Secret "${row.name}" uses the peppered KDF but records no pepper id`
+        );
+      }
+      const pepper = await this.pepperById(encryption.pepperId);
+      const derived = await deriveSecretKey(
+        this.cryptoService,
+        this.config.keySecret as string,
+        encryption.salt,
+        pepper.value
+      );
+      return { key: derived.key, aad: encryption.aad };
+    }
+    if (kdf !== SECRET_KDF_LEGACY) {
+      throw new SecretError(
+        "SECRET_KDF_UNSUPPORTED",
+        `Secret "${row.name}" uses unsupported KDF '${kdf}'`
+      );
+    }
+    const derived = await deriveSecretKey(
+      this.cryptoService,
+      this.config.keySecret as string,
+      encryption.salt
+    );
+    return { key: derived.key, aad: encryption.aad };
+  }
+
+  private async decryptRow(
+    row: Secret,
+    normalizedName: string
+  ): Promise<string> {
+    const { key, aad } = await this.decryptionKey(row);
+    try {
+      return await decryptSecretEnvelope(row.encryptedPayload, key, aad);
+    } catch (error) {
+      throw new InternalError(
+        `Failed to decrypt secret "${normalizedName}": ${(error as Error).message}`
+      );
+    }
   }
 
   /**
@@ -695,14 +788,22 @@ export class ModelSecretService extends ClientBasedSecretService<
     }
 
     const serialized = serializeSecretPayload(value);
-    const derivedKey = await this.cryptoService.deriveKeyFromSecret(
-      this.config.keySecret as string
+    const aad = buildSecretAad(
+      normalizedName,
+      options.aad ?? existing.encryption?.aad
     );
-    const extracted = this.cryptoService.extractKeyFromDerivedKey(derivedKey);
-    const { encryptedData, metadata } = await this.cryptoService.encryptPayload(
+    const pepper = await this.activePepper();
+    const extracted = await deriveSecretKey(
+      this.cryptoService,
+      this.config.keySecret as string,
+      undefined,
+      pepper?.value
+    );
+    const { encryptedData, metadata } = await encryptSecretEnvelope(
       JSON.stringify(serialized),
       options.keyId || this.config.keyId || DEFAULT_KEY_ID,
-      extracted.key
+      extracted.key,
+      aad
     );
 
     existing.encryptedPayload = encryptedData;
@@ -710,6 +811,11 @@ export class ModelSecretService extends ClientBasedSecretService<
       keyId: metadata.keyId,
       iv: metadata.iv,
       salt: extracted.salt,
+      aad,
+      kdf: pepper ? SECRET_KDF_PEPPERED : SECRET_KDF_LEGACY,
+      ...(pepper
+        ? { pepperId: pepper.id, pepperVersion: pepper.version }
+        : {}),
     };
     existing.version = nextVersion;
     existing.updatedAt = new Date();
@@ -737,6 +843,65 @@ export class ModelSecretService extends ClientBasedSecretService<
    * @param {unknown} error - The raw error thrown by the repository.
    * @returns {SecretError} The typed secret error.
    */
+  async rotatePepper(...args: any[]): Promise<PepperMaterial> {
+    const service = await this.pepperService();
+    if (!service) {
+      throw new SecretError(
+        "SECRET_PEPPER_MISSING",
+        "Secret pepper support is disabled for this model secret service"
+      );
+    }
+    return service.rotate({}, ...args);
+  }
+
+  async reencryptForActivePepper(
+    ...args: any[]
+  ): Promise<{ rotated: number; failed: number }> {
+    const pepper = await this.activePepper();
+    const rows: Secret[] = await this.client
+      .select()
+      .where(Condition.attr<Secret>("enabled").eq(true))
+      .execute(...args);
+    let rotated = 0;
+    let failed = 0;
+    for (const row of rows) {
+      try {
+        const plaintext = await this.decryptRow(row, row.name);
+        const aad = buildSecretAad(row.name, row.encryption?.aad);
+        const extracted = await deriveSecretKey(
+          this.cryptoService,
+          this.config.keySecret as string,
+          undefined,
+          pepper?.value
+        );
+        const { encryptedData, metadata } = await encryptSecretEnvelope(
+          plaintext,
+          row.encryption?.keyId || this.config.keyId || DEFAULT_KEY_ID,
+          extracted.key,
+          aad
+        );
+        row.encryptedPayload = encryptedData;
+        row.encryption = {
+          keyId: metadata.keyId,
+          iv: metadata.iv,
+          salt: extracted.salt,
+          aad,
+          kdf: pepper ? SECRET_KDF_PEPPERED : SECRET_KDF_LEGACY,
+          ...(pepper
+            ? { pepperId: pepper.id, pepperVersion: pepper.version }
+            : {}),
+        };
+        row.updatedAt = new Date();
+        await this.client.update(row, ...args);
+        rotated++;
+      } catch (error) {
+        void error;
+        failed++;
+      }
+    }
+    return { rotated, failed };
+  }
+
   protected parseError(error: unknown): SecretError {
     const err = error as Error;
     const message = err.message || err.name || "Unknown error";

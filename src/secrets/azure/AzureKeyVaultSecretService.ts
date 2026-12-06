@@ -32,6 +32,10 @@ export class AzureKeyVaultSecretService extends ClientBasedSecretService<
   SecretClient,
   AzureKeyVaultSecretServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   readonly provider: SecretProvider = "azure-key-vault";
 
   protected configFromEnvironment():

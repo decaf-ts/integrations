@@ -211,7 +211,15 @@ describe("feature-flags", () => {
     expect(repo.whereCalls).toBe(1);
   });
 
-  it("resolves subject access through persisted access rows and feature queries", async () => {
+  it("resolves subject access from the merged cached snapshot without a second repository read", async () => {
+    class StaticEnvReader extends EnvironmeFlagReader {
+      override async read() {
+        return {
+          featureGamma: true,
+        };
+      }
+    }
+
     const featureRows = [
       { key: "featureAlpha", enabled: true, config: true },
       { key: "featureBeta", enabled: true, config: { rolloutPercent: 25 } },
@@ -229,13 +237,20 @@ describe("feature-flags", () => {
         subjectKey: "user-1",
         enabled: true,
       },
+      {
+        featureKey: "featureGamma",
+        subjectType: "user",
+        subjectKey: "user-1",
+        enabled: true,
+      },
     ];
 
-    const featureChain = createSelectChain([[], featureRows]);
+    const featureChain = createSelectChain([featureRows]);
     const accessChain = createSelectChain([accessRows]);
 
     const service = new FeatureFlagService();
     await service.initialize({
+      reader: StaticEnvReader,
       repository: { select: featureChain.select } as any,
     });
     (service as any).accessRepository = { select: accessChain.select } as any;
@@ -250,11 +265,14 @@ describe("feature-flags", () => {
       featureBeta: {
         rolloutPercent: 25,
       },
+      // environment-only flag retained when the subject has access
+      featureGamma: true,
     });
 
     expect(accessChain.selectCalls).toBe(1);
     expect(accessChain.whereCalls).toBe(1);
-    expect(featureChain.selectCalls).toBe(2);
-    expect(featureChain.whereCalls).toBe(1);
+    // D02: initialize read the repository once; resolution uses the merged cache
+    expect(featureChain.selectCalls).toBe(1);
+    expect(featureChain.whereCalls).toBe(0);
   });
 });

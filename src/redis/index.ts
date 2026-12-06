@@ -13,6 +13,7 @@ export * from "./RedisContextLock";
 export * from "./RedisDispatch";
 export * from "./RedisStatement";
 export * from "./RedisPaginator";
+export * from "./RedisTransport";
 export * from "./handlers";
 // Left to the end on purpose: importing the adapter registers the flavour
 export * from "./adapter";

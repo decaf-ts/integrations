@@ -29,6 +29,10 @@ export class GcpSecretManagerService extends ClientBasedSecretService<
   SecretManagerServiceClient,
   GcpSecretManagerServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   readonly provider: SecretProvider = "gcp-secret-manager";
 
   protected configFromEnvironment():

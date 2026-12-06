@@ -8,6 +8,7 @@
 - `@decaf-ts/integrations/keycloak`
 - `@decaf-ts/integrations/kibana`
 - `@decaf-ts/integrations/nest`
+- `@decaf-ts/integrations/nest/pino`
 - `@decaf-ts/integrations/namespaces`
 - `@decaf-ts/integrations/feature-flags`
 - `@decaf-ts/integrations/redis`
@@ -29,6 +30,7 @@
 - Keycloak provisioning helpers for realms, users, roles, identity providers, and client-scoped role wiring.
 - Kibana provisioning helpers for spaces, data views, dashboards, and realm-specific access control, including a fluent `KibanaIndexBuilder` (Builder Pattern) for constructing index pattern configurations with exact match, prefix/glob, and logger-generated matching modes.
 - Nest-style JWT helpers for extracting Keycloak roles, namespace scopes, and user context from access tokens, plus the `namespace(...)` model decorator for auth-scoped metadata.
+- `@decaf-ts/integrations/nest/pino` exposes `NestLoggerAdapter` and `toNestLoggerService`, which adapt a decaf `Logger` to the Nest `LoggerService` contract so `for-nest`'s `NestBootstraper.enableLogger()` can opt back into decaf logging without a second backend.
 - Org-based authorization scaffolds for tenants, org units, principals, roles, permissions, grants, effective permissions, storage bindings, and authorization payload filters.
 - Feature-flag models, readers, services, decorators, and environment helpers, including the engine-capability-derived `EngineCapabilityFeatureFlagService` (see [Feature flags](#feature-flags)).
 - Dynamic object-loading helpers for models, adapters, repositories, services, controllers, environment objects, and Angular components.
@@ -288,6 +290,47 @@ flags.isEnabled("engineLocalWorkflowList");            // true
 ```
 
 The manifest input is a structural subset of the as-graph manifest, so no import of the as-graph package is required and the dependency direction is preserved. All read paths (`isEnabled`, `resolveFeatureFlags`, `isEnabledForSubject`, `resolveFeatureFlagsForSubject`) resolve against the derived registry only, and `listEnabled()` returns the enabled flags as `FeatureFlag` models without touching a repository.
+
+### OpenFeature-compatible engine, providers, and `@featureFlag`
+
+The feature-flag platform is OpenFeature-shaped: types are local and structural (no hard `@openfeature/server-sdk` dependency), and any standard provider can be wrapped by `OpenFeatureProvider`. `FeatureFlagRuntime` holds the active client; `configure` installs an engine, `useClient` accepts an existing client, and the lazy default is a synchronous environment-backed engine.
+
+```ts
+import {
+  CompositeFeatureFlagProvider,
+  EnvironmentFeatureFlagProvider,
+  FeatureFlagRuntime,
+  RepositoryFeatureFlagProvider,
+  featureFlag,
+  featureFlagBootFilter,
+} from "@decaf-ts/integrations/feature-flags";
+
+await FeatureFlagRuntime.configure({
+  provider: new CompositeFeatureFlagProvider([
+    new RepositoryFeatureFlagProvider(flagService),
+    new EnvironmentFeatureFlagProvider(),
+  ]),
+});
+
+@featureFlag("billing")                       // whole-component UI + bootstrap route + boot gate
+class Invoice extends Model {
+  @featureFlag("billing.internalNote")        // per-field UI gate
+  internalNote!: string;
+}
+
+@featureFlag({ routes: "request", hideAs: 404 }, "billing")
+class BillingController {
+  @featureFlag("billing.invoices") list() {}
+}
+
+await service.boot(featureFlagBootFilter());
+```
+
+Provider keys are opaque/raw (`billing.v2` stays `billing.v2`); legacy environment keys remain available through normalized aliases. Environment flags load from the `featureFlag` tree via `FEATURE_FLAG__<KEY>` (double underscore between the prefix and key); for example `FEATURE_FLAG__BILLING_V2=true`. Malformed/disabled values follow the truth table: `{}`/`{ rolloutPercent: 25 }` are enabled, while `false`, `0`, `"false"`, and `{ enabled: false }` are disabled.
+
+Available providers: `EnvironmentFeatureFlagProvider`, `RepositoryFeatureFlagProvider`, `EngineManifestFeatureFlagProvider`, `CompositeFeatureFlagProvider`, `NoopProvider`, mutable `InMemoryFeatureFlagProvider`, `OpenFeatureProvider`, `OfrepProvider`, and the composition gates `AccessGateProvider`, `AuthGateProvider`, `AccountGateProvider`, `PrerequisiteGateProvider`, and `RolloutGateProvider`. `RepositoryFeatureFlagProvider` and the engine swap snapshots atomically and never throw from a synchronous getter; a read before initialization returns the caller default with `PROVIDER_NOT_READY`, and a missing key returns `FLAG_NOT_FOUND`.
+
+Route gating is split: model routes use the existing bootstrap `@BlockOperations` path (the route is not generated when the flag is off), while controller/method/repository-route gates are request-phase metadata in `for-http/server` (`RouteGateMetadata`, `appendRouteGate`, `routeGatesFor`, `evaluateRequestRouteGates`) consumed by the framework adapters. `@featureFlag` writes the UI gate under the literal `ui.visibility-gates` metadata key (class target) or `ui.properties.<field>.visibility-gates` (field target), the model/service boot key, and request route gates as appropriate; old names (`featureFlags`, `renderIfFeature`, `hideOnFeature`, `blockFeatureOperations`) remain as deprecated aliases.
 
 ## Credentials and namespace RLS
 

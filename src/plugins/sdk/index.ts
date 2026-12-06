@@ -13,5 +13,4 @@ export { defineBundle, definePlugin, registerContributions } from "./define";
 export type { DefineBundleOptions, DefinePluginOptions } from "./define";
 export * from "./shared/index";
 export * from "./testing/index";
-export * from "./skills/index";
 export type * from "./backend";

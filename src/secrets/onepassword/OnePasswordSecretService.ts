@@ -28,6 +28,10 @@ export class OnePasswordSecretService extends ClientBasedSecretService<
   unknown,
   OnePasswordSecretServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   readonly provider: SecretProvider = "1password";
 
   protected configFromEnvironment():

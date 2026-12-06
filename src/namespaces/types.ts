@@ -62,7 +62,14 @@ export enum StorageBindingKind {
 
 export enum CredentialProvider {
   Model = "model",
+  Memory = "memory",
   Filesystem = "filesystem",
+  HashicorpVault = "hashicorp-vault",
+  AwsSecretsManager = "aws-secrets-manager",
+  AzureKeyVault = "azure-key-vault",
+  GcpSecretManager = "gcp-secret-manager",
+  OnePassword = "1password",
+  Kubernetes = "kubernetes",
 }
 
 export const IsolationTierOptions = Object.values(IsolationTier);
@@ -198,6 +205,9 @@ export interface CreateCredentialInput {
   description?: string;
   metadata?: Record<string, unknown>;
   expiresAt?: Date;
+  provider?: CredentialProvider;
+  usage?: "user" | "infra";
+  allowedNodeKinds?: string[];
 }
 
 export interface RotateCredentialInput {

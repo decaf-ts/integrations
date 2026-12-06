@@ -83,12 +83,24 @@ export interface StoreSecretOptions {
    * ignore it when their backend is not namespace-scoped.
    */
   namespace?: string;
+  /**
+   * @description Additional authenticated data bound to the ciphertext.
+   * @summary Persisted with the envelope and replayed on decryption so a
+   * ciphertext cannot be moved between credentials/names. When omitted the
+   * store binds the normalized secret name.
+   */
+  aad?: string;
 }
 
 export interface RetrieveSecretOptions {
   version?: string;
   includeMetadata?: boolean;
   namespace?: string;
+  /**
+   * @description Optional AAD override; envelopes that recorded an AAD always
+   * use the recorded value so tampering with the caller cannot relax binding.
+   */
+  aad?: string;
 }
 
 export interface DeleteSecretOptions {
@@ -121,4 +133,5 @@ export interface RotateSecretOptions {
   newVersion?: string;
   keyId?: string;
   namespace?: string;
+  aad?: string;
 }

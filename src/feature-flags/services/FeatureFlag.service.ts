@@ -6,12 +6,12 @@ import {
   service,
 } from "@decaf-ts/core";
 import type { Repo } from "@decaf-ts/core";
-import { NotFoundError } from "@decaf-ts/db-decorators";
+import { InternalError, NotFoundError } from "@decaf-ts/db-decorators";
 import { FeatureFlagEnvironment } from "../environment";
 import { FeatureFlagAccess } from "../models/FeatureFlagAccess.model";
 import { FeatureFlag } from "../models/FeatureFlag.model";
 import {
-  EnvironmeFlagReader,
+  EnvironmentFeatureFlagReader,
   FeatureFlagReader,
   FeatureFlagReaderLike,
 } from "../readers";
@@ -25,29 +25,57 @@ import type {
   FeatureFlagRegistry,
 } from "../types";
 import {
+  cloneFeatureRegistry,
+  featureFlagValueToBoolean,
   isFeatureFlagEnabled,
   isFeatureFlagEnabledByName,
   normalizeFeatureName,
-} from "../utils";
-import {
   normalizeFeatureSubjectKey,
   normalizeFeatureSubjectType,
 } from "../utils";
 
+export type FeatureFlagServiceStatus = "NOT_READY" | "READY" | "ERROR";
+export type FeatureFlagRepositoryFailurePolicy = "fail-closed" | "ignore";
+
 export interface FeatureFlagServiceConfig extends FeatureFlagReaderConfig {
   reader?: FeatureFlagReaderLike;
   repository?: Repository<FeatureFlag, any>;
+  /** Time-to-live of the merged snapshot; `0` means refresh only on demand. */
+  cacheTtlMs?: number;
+  /**
+   * Explicit policy when the repository read fails. `fail-closed` (default)
+   * surfaces the failure and fails initialization/refresh; `ignore` keeps the
+   * environment snapshot and reports the failure through `onRepositoryError`.
+   */
+  repositoryFailurePolicy?: FeatureFlagRepositoryFailurePolicy;
+  onRepositoryError?: (error: unknown) => void;
 }
 
 @service(FeatureFlag)
 export class FeatureFlagService extends ModelService<FeatureFlag> {
-  private reader: FeatureFlagReader = new EnvironmeFlagReader();
+  private reader: FeatureFlagReader = new EnvironmentFeatureFlagReader();
   private cachedRegistry: FeatureFlagRegistry = {};
+  private readerConfig: FeatureFlagReaderInput = {};
+  private refreshedAt = 0;
+  private statusValue: FeatureFlagServiceStatus = "NOT_READY";
+  private lastErrorValue?: unknown;
+  private initialized = false;
+  private cacheTtlMs = 0;
+  private repositoryFailurePolicy: FeatureFlagRepositoryFailurePolicy = "fail-closed";
+  private onRepositoryError?: (error: unknown) => void;
   @repository(FeatureFlagAccess)
   protected accessRepository!: Repo<FeatureFlagAccess>;
 
   constructor() {
     super(FeatureFlag);
+  }
+
+  get providerStatus(): FeatureFlagServiceStatus {
+    return this.statusValue;
+  }
+
+  get lastError(): unknown {
+    return this.lastErrorValue;
   }
 
   async initialize(
@@ -58,34 +86,68 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
       this._repository = config.repository as any;
     }
     this.reader = !config.reader
-      ? new EnvironmeFlagReader()
+      ? new EnvironmentFeatureFlagReader()
       : typeof config.reader === "function"
         ? new config.reader()
         : config.reader;
-    const readerConfig = {
+    this.readerConfig = {
       ...(config.readerConfig ?? {}),
       source: config.readerConfig?.source ?? FeatureFlagEnvironment,
     };
+    this.cacheTtlMs = config.cacheTtlMs ?? 0;
+    this.repositoryFailurePolicy =
+      config.repositoryFailurePolicy ?? "fail-closed";
+    this.onRepositoryError = config.onRepositoryError;
     this.cachedRegistry = await this.refreshCachedRegistry(
-      readerConfig,
+      this.readerConfig,
       ...args
     );
+    this.initialized = true;
+    if (this.statusValue !== "ERROR") this.statusValue = "READY";
     const effectiveConfig: FeatureFlagServiceConfig = {
       ...config,
       reader: this.reader,
-      readerConfig,
+      readerConfig: this.readerConfig,
     };
     return { config: effectiveConfig, client: this.reader };
   }
 
-  private cloneRegistry(registry: FeatureFlagRegistry): FeatureFlagRegistry {
-    return Object.entries(registry).reduce((acc, [key, value]) => {
-      acc[key] =
-        value && typeof value === "object" && !Array.isArray(value)
-          ? ({ ...(value as FeatureFlagConfig) } as FeatureFlagConfig)
-          : value;
-      return acc;
-    }, {} as FeatureFlagRegistry);
+  override refresh(
+    table: any,
+    event: string,
+    id: any,
+    ...args: any[]
+  ): Promise<void>;
+  refresh(...args: any[]): Promise<FeatureFlagRegistry>;
+  override async refresh(...args: any[]): Promise<any> {
+    if (args.length >= 3 && typeof args[0] === "function") {
+      return super.refresh(args[0], args[1], args[2], ...(args.slice(3) as any));
+    }
+    return this.refreshSnapshot(...args);
+  }
+
+  /**
+   * @summary Rebuilds and atomically swaps the merged environment+repository
+   * snapshot. Use after a TTL expiry or an external change event.
+   */
+  async refreshSnapshot(...args: any[]): Promise<FeatureFlagRegistry> {
+    this.cachedRegistry = await this.refreshCachedRegistry(
+      this.readerConfig,
+      ...args
+    );
+    this.initialized = true;
+    if (this.statusValue !== "ERROR") this.statusValue = "READY";
+    return cloneFeatureRegistry(this.cachedRegistry);
+  }
+
+  private hasRepository(): boolean {
+    if ((this as any)._repository) return true;
+    try {
+      (this as any)._repository = Repository.forModel((this as any).clazz);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private async refreshCachedRegistry(
@@ -96,25 +158,52 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
       ...options,
       source: options.source ?? FeatureFlagEnvironment,
     });
-    // eslint-disable-next-line no-useless-assignment
-    let persisted: FeatureFlag[] = [];
+    let persisted: FeatureFlag[];
+    let repositoryFailed = false;
+    if (!this.hasRepository()) {
+      this.cachedRegistry = cloneFeatureRegistry(envRegistry);
+      this.refreshedAt = Date.now();
+      this.statusValue = "READY";
+      return cloneFeatureRegistry(this.cachedRegistry);
+    }
     try {
       persisted = await this.repo.select().execute(...args);
-    } catch {
+      this.lastErrorValue = undefined;
+    } catch (error) {
+      repositoryFailed = true;
+      this.lastErrorValue = error;
+      this.onRepositoryError?.(error);
+      if (this.repositoryFailurePolicy === "fail-closed") {
+        this.statusValue = "ERROR";
+        throw new InternalError(
+          `Failed to read feature flags from the repository (fail-closed): ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
       persisted = [];
     }
 
-    const registry = this.cloneRegistry(envRegistry);
+    const registry = cloneFeatureRegistry(envRegistry);
     for (const flag of persisted) {
       registry[flag.key] = flag.enabled ? (flag.config ?? true) : false;
     }
-    return registry;
+    this.cachedRegistry = cloneFeatureRegistry(registry);
+    this.refreshedAt = Date.now();
+    this.statusValue = repositoryFailed ? "ERROR" : "READY";
+    return cloneFeatureRegistry(this.cachedRegistry);
+  }
+
+  private async ensureFresh(...args: any[]): Promise<void> {
+    if (!this.cacheTtlMs) return;
+    if (Date.now() - this.refreshedAt < this.cacheTtlMs) return;
+    await this.refreshSnapshot(...args);
   }
 
   private setCachedFlag(flag: FeatureFlag): void {
-    this.cachedRegistry[flag.key] = flag.enabled
-      ? (flag.config ?? true)
-      : false;
+    const next = cloneFeatureRegistry(this.cachedRegistry);
+    next[flag.key] = flag.enabled ? (flag.config ?? true) : false;
+    this.cachedRegistry = next;
   }
 
   private getAccessRepository(): Repo<FeatureFlagAccess> {
@@ -122,7 +211,11 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
   }
 
   private assertInitialized(): void {
-    void this.reader;
+    if (!this.initialized || this.statusValue === "NOT_READY") {
+      throw new InternalError(
+        "FeatureFlagService is not initialized (PROVIDER_NOT_READY)"
+      );
+    }
   }
 
   private normalizeFeatureAccessInput(
@@ -152,10 +245,13 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
         Condition.attr<FeatureFlagAccess>("enabled").eq(query.enabled)
       );
     }
-    if (query.featureKeys && query.featureKeys.length > 0) {
+    const featureKeys =
+      query.featureKeys ??
+      (query.featureKey ? [query.featureKey] : undefined);
+    if (featureKeys && featureKeys.length > 0) {
       condition = condition.and(
         Condition.attr<FeatureFlagAccess>("featureKey").in(
-          query.featureKeys.map(normalizeFeatureName)
+          featureKeys.map(normalizeFeatureName)
         )
       );
     }
@@ -214,9 +310,14 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
     ...args: any[]
   ): Promise<FeatureFlagAccess> {
     const normalized = this.normalizeFeatureAccessInput(input);
-    const existing = await this.findFeatureAccess(normalized, ...args).catch(
-      () => undefined
-    );
+    const existing = await this.findFeatureAccess(
+      {
+        subjectType: normalized.subjectType,
+        subjectKey: normalized.subjectKey,
+        featureKeys: [normalized.featureKey],
+      },
+      ...args
+    ).catch(() => undefined);
     if (!existing) {
       return this.getAccessRepository().create(
         new FeatureFlagAccess(normalized),
@@ -233,9 +334,14 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
     input: FeatureFlagAccessSubject & { featureKey: string },
     ...args: any[]
   ): Promise<FeatureFlagAccess | undefined> {
-    const existing = await this.findFeatureAccess(input, ...args).catch(
-      () => undefined
-    );
+    const existing = await this.findFeatureAccess(
+      {
+        subjectType: input.subjectType,
+        subjectKey: input.subjectKey,
+        featureKeys: [input.featureKey],
+      },
+      ...args
+    ).catch(() => undefined);
     if (!existing) return undefined;
     return this.getAccessRepository().delete(existing.id, ...args);
   }
@@ -273,6 +379,7 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
     ...args: any[]
   ): Promise<FeatureFlagRegistry> {
     this.assertInitialized();
+    await this.ensureFresh(...args);
     const access = await this.listFeatureAccess(
       {
         ...subject,
@@ -280,25 +387,19 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
       },
       ...args
     );
-    const featureKeys = [...new Set(access.map((item) => item.featureKey))];
-    if (featureKeys.length === 0) return {};
+    const granted = new Set(
+      access.map((item) => normalizeFeatureName(item.featureKey))
+    );
+    if (granted.size === 0) return {};
 
-    const condition = Condition.attr<FeatureFlag>("enabled")
-      .eq(true)
-      .and(
-        Condition.attr<FeatureFlag>("key").in(
-          featureKeys.map(normalizeFeatureName)
-        )
-      );
-
-    const enabledFlags = await this.repo
-      .select()
-      .where(condition)
-      .execute(...args);
-    return enabledFlags.reduce((registry, flag) => {
-      registry[flag.key] = flag.config ?? true;
-      return registry;
-    }, {} as FeatureFlagRegistry);
+    const registry = cloneFeatureRegistry(this.cachedRegistry);
+    return Object.fromEntries(
+      Object.entries(registry).filter(
+        ([key, value]) =>
+          granted.has(normalizeFeatureName(key)) &&
+          featureFlagValueToBoolean(value)
+      )
+    ) as FeatureFlagRegistry;
   }
 
   async isEnabledForSubject(
@@ -316,9 +417,15 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
     return isFeatureFlagEnabledByName(this.cachedRegistry, normalizedKey);
   }
 
-  async resolveFeatureFlags(): Promise<FeatureFlagRegistry> {
+  async resolveFeatureFlags(...args: any[]): Promise<FeatureFlagRegistry> {
     this.assertInitialized();
-    return this.cloneRegistry(this.cachedRegistry);
+    await this.ensureFresh(...args);
+    return cloneFeatureRegistry(this.cachedRegistry);
+  }
+
+  /** Alias matching the provider/OpenFeature snapshot vocabulary. */
+  async snapshot(): Promise<FeatureFlagRegistry> {
+    return this.resolveFeatureFlags();
   }
 
   async syncFromEnvironment(
@@ -336,7 +443,6 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
         value && typeof value === "object" && !Array.isArray(value)
           ? (value as FeatureFlagConfig)
           : { enabled: Boolean(value) };
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { enabled: _ignoredEnabled, ...restConfig } = config;
       const normalizedKey = normalizeFeatureName(key);
       const existing = await this.findOneBy(
@@ -372,11 +478,8 @@ export class FeatureFlagService extends ModelService<FeatureFlag> {
           : await this.create(model, ...args)
       );
     }
-    this.cachedRegistry = await this.refreshCachedRegistry(
-      {
-        ...options,
-        source: options.source ?? FeatureFlagEnvironment,
-      },
+    await this.refreshSnapshot(
+      { ...options, source: options.source ?? FeatureFlagEnvironment },
       ...args
     );
     return results;

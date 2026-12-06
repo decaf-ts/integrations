@@ -51,6 +51,10 @@ export class AwsSecretService extends ClientBasedSecretService<
   SecretsManagerClient,
   AwsSecretServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   get provider(): SecretProvider {
     return "aws-secrets-manager";
   }

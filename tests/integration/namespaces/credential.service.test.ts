@@ -239,6 +239,7 @@ describe("CredentialService (RAM)", () => {
         tenantId: tenant.id,
         orgUnitId: undefined,
         ownerPrincipalId: undefined,
+        aad: `credential:${tenant.id}:password:context-credential`,
       },
       expect.any(Context)
     );

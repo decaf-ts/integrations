@@ -59,6 +59,13 @@ import {
   deserializeSecretPayload,
   normalizeSecretName,
   serializeSecretPayload,
+  SECRET_KDF_LEGACY,
+  SECRET_KDF_PEPPERED,
+  buildSecretAad,
+  decryptSecretEnvelope,
+  deriveSecretKey,
+  encryptSecretEnvelope,
+  type PepperMaterial,
   type SerializedSecretPayload,
 } from "../core";
 import { envString } from "../../shared/environmentValue";
@@ -82,6 +89,10 @@ interface FsSecretEnvelope {
     keyId: string;
     iv: string;
     salt: string;
+    aad?: string;
+    kdf?: string;
+    pepperId?: string;
+    pepperVersion?: string;
   };
   payload: string;
 }
@@ -200,6 +211,7 @@ export class FsSecretService extends ClientBasedSecretService<
       ),
       keySecret,
       keyId: envString(fromArgs.keyId) ?? DEFAULT_FS_SECRET_KEY_ID,
+      pepper: fromArgs.pepper,
     };
     await fs.mkdir(config.rootPath, { recursive: true, mode: 0o700 });
     this.cryptoService = new CryptoService();
@@ -231,14 +243,19 @@ export class FsSecretService extends ClientBasedSecretService<
     log.verbose(`Storing filesystem secret ${name}`);
     const normalizedName = normalizeSecretName(name);
     const serialized = serializeSecretPayload(value);
-    const derivedKey = await this.crypto.deriveKeyFromSecret(
-      this.config.keySecret
+    const aad = buildSecretAad(normalizedName, options.aad);
+    const pepper = this.pepperMaterial();
+    const extracted = await deriveSecretKey(
+      this.crypto,
+      this.config.keySecret,
+      undefined,
+      pepper?.value
     );
-    const extracted = this.crypto.extractKeyFromDerivedKey(derivedKey);
-    const { encryptedData, metadata } = await this.crypto.encryptPayload(
+    const { encryptedData, metadata } = await encryptSecretEnvelope(
       JSON.stringify(serialized),
       this.config.keyId ?? DEFAULT_FS_SECRET_KEY_ID,
-      extracted.key
+      extracted.key,
+      aad
     );
     const now = new Date().toISOString();
     const envelope: FsSecretEnvelope = {
@@ -254,6 +271,11 @@ export class FsSecretService extends ClientBasedSecretService<
         keyId: metadata.keyId,
         iv: metadata.iv,
         salt: extracted.salt,
+        aad,
+        kdf: pepper ? SECRET_KDF_PEPPERED : SECRET_KDF_LEGACY,
+        ...(pepper
+          ? { pepperId: pepper.id, pepperVersion: pepper.version }
+          : {}),
       },
       payload: encryptedData,
     };
@@ -301,15 +323,35 @@ export class FsSecretService extends ClientBasedSecretService<
         `Secret "${normalizedName}" version "${version}" not found`
       );
     }
-    const derivedKey = await this.crypto.deriveKeyFromSecret(
+    const kdf = envelope.encryption.kdf ?? SECRET_KDF_LEGACY;
+    let pepper: PepperMaterial | undefined;
+    if (kdf === SECRET_KDF_PEPPERED) {
+      const current = this.pepperMaterial();
+      if (!current || current.id !== envelope.encryption.pepperId) {
+        throw new SecretError(
+          "SECRET_PEPPER_MISSING",
+          `Secret "${normalizedName}" requires pepper '${envelope.encryption.pepperId}' which is not available`
+        );
+      }
+      pepper = current;
+    } else if (kdf !== SECRET_KDF_LEGACY) {
+      throw new SecretError(
+        "SECRET_KDF_UNSUPPORTED",
+        `Secret "${normalizedName}" uses unsupported KDF '${kdf}'`
+      );
+    }
+    const derivedKey = await deriveSecretKey(
+      this.crypto,
       this.config.keySecret,
-      envelope.encryption.salt
+      envelope.encryption.salt,
+      pepper?.value
     );
     let decrypted: string;
     try {
-      decrypted = await this.crypto.decryptPayload(
+      decrypted = await decryptSecretEnvelope(
         envelope.payload,
-        this.crypto.extractKeyFromDerivedKey(derivedKey).key
+        derivedKey.key,
+        envelope.encryption.aad
       );
     } catch (error) {
       throw new SecretError(
@@ -460,9 +502,19 @@ export class FsSecretService extends ClientBasedSecretService<
     return this.store(
       name,
       value,
-      { version: options.newVersion },
+      { version: options.newVersion, aad: options.aad },
       ...args
     );
+  }
+
+  private pepperMaterial(): PepperMaterial | undefined {
+    const pepper = this.config.pepper;
+    if (!pepper || pepper.enabled === false || !pepper.value) return undefined;
+    return {
+      id: pepper.id ?? "fs-pepper",
+      version: pepper.version ?? "1",
+      value: pepper.value,
+    };
   }
 
   /**

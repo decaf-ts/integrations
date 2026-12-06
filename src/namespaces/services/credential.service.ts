@@ -29,6 +29,7 @@ import {
   SecretReference,
   StoreSecretOptions,
   normalizeSecretName,
+  type SecretServiceRegistry,
 } from "../../secrets/core";
 import {
   CreateCredentialInput,
@@ -87,6 +88,20 @@ export interface CredentialServiceConfig {
   secretService?: CredentialSecretStore;
   /** @description Repository backing the `Credential` metadata rows. */
   repository?: Repository<Credential, any>;
+  /** @description Model class persisted by the service (defaults to {@link Credential}). */
+  model?: new () => Credential;
+  /** @description Optional hot-swappable provider registry for non-model credential backends. */
+  secretServices?: SecretServiceRegistry;
+  /** @description Allow credentials to reference providers other than `model`. */
+  allowExternalProviders?: boolean;
+}
+
+function credentialAad(input: {
+  tenantId: string;
+  credentialType: string;
+  name: string;
+}): string {
+  return `credential:${input.tenantId}:${input.credentialType}:${input.name}`;
 }
 
 /**
@@ -118,14 +133,18 @@ export interface CredentialServiceConfig {
  */
 export class CredentialService extends BaseModelService<Credential> {
   private secretServiceInstance?: CredentialSecretStore;
+  private readonly secretServiceRegistry?: SecretServiceRegistry;
+  private readonly allowExternalProviders: boolean;
 
   /**
    * @description Creates the credential service
    * @param {CredentialServiceConfig} [config] - Optional secret store and repository overrides.
    */
   constructor(config: CredentialServiceConfig = {}) {
-    super(Credential);
+    super(config.model ?? Credential);
     this.secretServiceInstance = config.secretService;
+    this.secretServiceRegistry = config.secretServices;
+    this.allowExternalProviders = config.allowExternalProviders === true;
     if (config.repository) {
       this._repository = config.repository as any;
     }
@@ -139,7 +158,28 @@ export class CredentialService extends BaseModelService<Credential> {
    * @returns {Promise<CredentialSecretStore>} The model-backed secret store.
    * @throws {ValidationError} When the injected store is not model-backed.
    */
-  protected async secretService(): Promise<CredentialSecretStore> {
+  protected async secretService(
+    provider: CredentialProvider = CredentialProvider.Model
+  ): Promise<CredentialSecretStore> {
+    if (provider !== CredentialProvider.Model) {
+      if (!this.allowExternalProviders) {
+        throw new ValidationError(
+          "CredentialService stores user/runtime credentials in the model-backed secret service"
+        );
+      }
+      if (!this.secretServiceRegistry?.has(provider)) {
+        throw new ValidationError(
+          `No secret service is registered for credential provider '${provider}'`
+        );
+      }
+      const resolved = await this.secretServiceRegistry.resolve(provider);
+      if (resolved.provider !== provider) {
+        throw new ValidationError(
+          `Credential provider '${provider}' resolved to secret service '${resolved.provider}'`
+        );
+      }
+      return resolved as CredentialSecretStore;
+    }
     let service = this.secretServiceInstance;
     if (!service) {
       const created = new ModelSecretService();
@@ -180,8 +220,14 @@ export class CredentialService extends BaseModelService<Credential> {
       );
     }
     log.verbose(`Creating credential ${name}`);
-    const service = await this.secretService();
+    const provider = input.provider ?? CredentialProvider.Model;
+    const service = await this.secretService(provider);
     const secretName = normalizeSecretName(`credential-${randomUUID()}`);
+    const aad = credentialAad({
+      tenantId: input.tenantId,
+      credentialType: input.credentialType,
+      name,
+    });
     const reference = await service.store(
       secretName,
       input.secret,
@@ -189,6 +235,7 @@ export class CredentialService extends BaseModelService<Credential> {
         tenantId: input.tenantId,
         orgUnitId: input.orgUnitId,
         ownerPrincipalId: input.ownerPrincipalId,
+        aad,
       },
       ...ctxArgs
     );
@@ -201,7 +248,7 @@ export class CredentialService extends BaseModelService<Credential> {
           name,
           credentialType: input.credentialType,
           secretName: reference.name,
-          provider: CredentialProvider.Model,
+          provider,
           description: input.description,
           metadata: input.metadata,
           expiresAt: input.expiresAt,
@@ -236,12 +283,17 @@ export class CredentialService extends BaseModelService<Credential> {
     ).for(this.rotateCredential);
     log.verbose(`Rotating credential ${input.credentialId}`);
     const existing = await this.repo.read(input.credentialId, ...ctxArgs);
-    const service = await this.secretService();
+    const aad = credentialAad({
+      tenantId: relationId(existing.tenant),
+      credentialType: existing.credentialType,
+      name: existing.name,
+    });
+    const service = await this.secretService(existing.provider);
     if (service.rotate) {
       await service.rotate(
         existing.secretName,
         input.secret,
-        { newVersion: input.version },
+        { newVersion: input.version, aad },
         ...ctxArgs
       );
     } else {
@@ -257,6 +309,7 @@ export class CredentialService extends BaseModelService<Credential> {
           ownerPrincipalId: existing.owner
             ? relationId(existing.owner)
             : undefined,
+          aad,
         },
         ...ctxArgs
       );
@@ -355,7 +408,7 @@ export class CredentialService extends BaseModelService<Credential> {
     log.verbose(`Deleting credential ${credentialId}`);
     const existing = await this.repo.read(credentialId, ...ctxArgs);
     await this.repo.delete(credentialId, ...ctxArgs);
-    const service = await this.secretService();
+    const service = await this.secretService(existing.provider);
     await service.delete(existing.secretName, { force: true }, ...ctxArgs);
   }
 

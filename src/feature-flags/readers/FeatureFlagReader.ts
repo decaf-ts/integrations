@@ -1,9 +1,5 @@
-import {
-  FEATURE_FLAG_ENV_ROOT,
-} from "../constants";
-import {
-  loadFeatureFlagsFromEnvironment,
-} from "../environment";
+import { FEATURE_FLAG_ENV_ROOT } from "../constants";
+import { loadFeatureFlagsFromEnvironment } from "../environment";
 import type {
   FeatureFlagEnvironmentShape,
   FeatureFlagReaderInput,
@@ -13,9 +9,7 @@ import type {
 import { normalizeFeatureName } from "../utils";
 
 export abstract class FeatureFlagReader {
-  abstract read(
-    input?: FeatureFlagReaderInput
-  ): Promise<FeatureFlagRegistry>;
+  abstract read(input?: FeatureFlagReaderInput): Promise<FeatureFlagRegistry>;
 
   async readOne(
     featureName: string,
@@ -26,7 +20,8 @@ export abstract class FeatureFlagReader {
   }
 }
 
-export class EnvironmeFlagReader extends FeatureFlagReader {
+/** Environment-backed reader. */
+export class EnvironmentFeatureFlagReader extends FeatureFlagReader {
   async read(
     input: FeatureFlagReaderInput = {}
   ): Promise<FeatureFlagRegistry> {
@@ -38,6 +33,12 @@ export class EnvironmeFlagReader extends FeatureFlagReader {
     return loadFeatureFlagsFromEnvironment(environment);
   }
 }
+
+/**
+ * @deprecated Use {@link EnvironmentFeatureFlagReader}. Kept as a public alias
+ * for backward compatibility.
+ */
+export class EnvironmeFlagReader extends EnvironmentFeatureFlagReader {}
 
 export type FeatureFlagReaderConstructor = new () => FeatureFlagReader;
 export type FeatureFlagReaderLike =

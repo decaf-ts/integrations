@@ -1,10 +1,120 @@
 {
   "name": "@decaf-ts/integrations",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "main": "lib/esm/index.js",
   "types": "lib/types/index.d.mts",
   "exports": {
+    "./browser": {
+      "import": {
+        "types": "./lib/types/browser/index.d.mts",
+        "default": "./lib/esm/browser/index.js"
+      },
+      "require": {
+        "types": "./lib/types/browser/index.d.cts",
+        "default": "./lib/cjs/browser/index.cjs"
+      },
+      "default": "./lib/esm/browser/index.js"
+    },
+    "./cache": {
+      "import": {
+        "types": "./lib/types/cache/index.d.mts",
+        "default": "./lib/esm/cache/index.js"
+      },
+      "require": {
+        "types": "./lib/types/cache/index.d.cts",
+        "default": "./lib/cjs/cache/index.cjs"
+      },
+      "default": "./lib/esm/cache/index.js"
+    },
+    "./a2a": {
+      "import": {
+        "types": "./lib/types/a2a/index.d.mts",
+        "default": "./lib/esm/a2a/index.js"
+      },
+      "require": {
+        "types": "./lib/types/a2a/index.d.cts",
+        "default": "./lib/cjs/a2a/index.cjs"
+      },
+      "default": "./lib/esm/a2a/index.js"
+    },
+    "./knowledge": {
+      "import": {
+        "types": "./lib/types/knowledge/index.d.mts",
+        "default": "./lib/esm/knowledge/index.js"
+      },
+      "require": {
+        "types": "./lib/types/knowledge/index.d.cts",
+        "default": "./lib/cjs/knowledge/index.cjs"
+      },
+      "default": "./lib/esm/knowledge/index.js"
+    },
+    "./compression": {
+      "import": {
+        "types": "./lib/types/compression/index.d.mts",
+        "default": "./lib/esm/compression/index.js"
+      },
+      "require": {
+        "types": "./lib/types/compression/index.d.cts",
+        "default": "./lib/cjs/compression/index.cjs"
+      },
+      "default": "./lib/esm/compression/index.js"
+    },
+    "./comms/imap": {
+      "import": {
+        "types": "./lib/types/comms/imap/index.d.mts",
+        "default": "./lib/esm/comms/imap/index.js"
+      },
+      "require": {
+        "types": "./lib/types/comms/imap/index.d.cts",
+        "default": "./lib/cjs/comms/imap/index.cjs"
+      },
+      "default": "./lib/esm/comms/imap/index.js"
+    },
+    "./triggers": {
+      "import": {
+        "types": "./lib/types/triggers/index.d.mts",
+        "default": "./lib/esm/triggers/index.js"
+      },
+      "require": {
+        "types": "./lib/types/triggers/index.d.cts",
+        "default": "./lib/cjs/triggers/index.cjs"
+      },
+      "default": "./lib/esm/triggers/index.js"
+    },
+    "./triggers/file": {
+      "import": {
+        "types": "./lib/types/triggers/file/index.d.mts",
+        "default": "./lib/esm/triggers/file/index.js"
+      },
+      "require": {
+        "types": "./lib/types/triggers/file/index.d.cts",
+        "default": "./lib/cjs/triggers/file/index.cjs"
+      },
+      "default": "./lib/esm/triggers/file/index.js"
+    },
+    "./triggers/ical": {
+      "import": {
+        "types": "./lib/types/triggers/ical/index.d.mts",
+        "default": "./lib/esm/triggers/ical/index.js"
+      },
+      "require": {
+        "types": "./lib/types/triggers/ical/index.d.cts",
+        "default": "./lib/cjs/triggers/ical/index.cjs"
+      },
+      "default": "./lib/esm/triggers/ical/index.js"
+    },
+    "./triggers/rss": {
+      "import": {
+        "types": "./lib/types/triggers/rss/index.d.mts",
+        "default": "./lib/esm/triggers/rss/index.js"
+      },
+      "require": {
+        "types": "./lib/types/triggers/rss/index.d.cts",
+        "default": "./lib/cjs/triggers/rss/index.cjs"
+      },
+      "default": "./lib/esm/triggers/rss/index.js"
+    },
     ".": {
       "import": {
         "types": "./lib/types/index.d.mts",
@@ -59,6 +169,17 @@
         "default": "./lib/cjs/nest/index.cjs"
       },
       "default": "./lib/esm/nest/index.js"
+    },
+    "./nest/pino": {
+      "import": {
+        "types": "./lib/types/nest/pino/index.d.mts",
+        "default": "./lib/esm/nest/pino/index.js"
+      },
+      "require": {
+        "types": "./lib/types/nest/pino/index.d.cts",
+        "default": "./lib/cjs/nest/pino/index.cjs"
+      },
+      "default": "./lib/esm/nest/pino/index.js"
     },
     "./loader": {
       "import": {
@@ -478,6 +599,39 @@
       },
       "default": "./lib/esm/devops/gitlab/index.js"
     },
+    "./devops/totp": {
+      "import": {
+        "types": "./lib/types/devops/totp/index.d.mts",
+        "default": "./lib/esm/devops/totp/index.js"
+      },
+      "require": {
+        "types": "./lib/types/devops/totp/index.d.cts",
+        "default": "./lib/cjs/devops/totp/index.cjs"
+      },
+      "default": "./lib/esm/devops/totp/index.js"
+    },
+    "./devops/ssh": {
+      "import": {
+        "types": "./lib/types/devops/ssh/index.d.mts",
+        "default": "./lib/esm/devops/ssh/index.js"
+      },
+      "require": {
+        "types": "./lib/types/devops/ssh/index.d.cts",
+        "default": "./lib/cjs/devops/ssh/index.cjs"
+      },
+      "default": "./lib/esm/devops/ssh/index.js"
+    },
+    "./devops/git": {
+      "import": {
+        "types": "./lib/types/devops/git/index.d.mts",
+        "default": "./lib/esm/devops/git/index.js"
+      },
+      "require": {
+        "types": "./lib/types/devops/git/index.d.cts",
+        "default": "./lib/cjs/devops/git/index.cjs"
+      },
+      "default": "./lib/esm/devops/git/index.js"
+    },
     "./io": {
       "import": {
         "types": "./lib/types/io/index.d.mts",
@@ -856,20 +1010,35 @@
       ".": "^8.0.0",
       "glob": "^14.0.7",
       "minimatch": "^11.0.10"
-    }
+    },
+    "@decaf-ts/as-zod": "$@decaf-ts/as-zod",
+    "@decaf-ts/crypto": "$@decaf-ts/crypto",
+    "@decaf-ts/db-decorators": "$@decaf-ts/db-decorators",
+    "@decaf-ts/decoration": "$@decaf-ts/decoration",
+    "@decaf-ts/decorator-validation": "$@decaf-ts/decorator-validation",
+    "@decaf-ts/for-http": "$@decaf-ts/for-http",
+    "@decaf-ts/for-nano": "$@decaf-ts/for-nano",
+    "@decaf-ts/injectable-decorators": "$@decaf-ts/injectable-decorators",
+    "@decaf-ts/logging": "$@decaf-ts/logging",
+    "@decaf-ts/transactional-decorators": "$@decaf-ts/transactional-decorators",
+    "@decaf-ts/ui-decorators": "$@decaf-ts/ui-decorators",
+    "@decaf-ts/cli": "$@decaf-ts/cli",
+    "@decaf-ts/for-nest": "$@decaf-ts/for-nest",
+    "@decaf-ts/for-testing": "$@decaf-ts/for-testing",
+    "@decaf-ts/utils": "$@decaf-ts/utils"
   },
   "dependencies": {
-    "@decaf-ts/as-zod": "^1.17.1",
+    "@decaf-ts/as-zod": "^1.18.0",
     "@decaf-ts/core": "^1.0.0",
     "@decaf-ts/crypto": "^1.0.0",
-    "@decaf-ts/db-decorators": "^0.21.0",
-    "@decaf-ts/decoration": "^0.20.2",
-    "@decaf-ts/decorator-validation": "^1.26.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/for-http": "^1.0.0",
     "@decaf-ts/for-nano": "^1.0.0",
-    "@decaf-ts/injectable-decorators": "^1.22.0",
-    "@decaf-ts/logging": "^0.30.3",
-    "@decaf-ts/transactional-decorators": "^0.15.0",
+    "@decaf-ts/injectable-decorators": "^1.23.0",
+    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/transactional-decorators": "^1.0.0",
     "@decaf-ts/ui-decorators": "^1.0.0"
   },
   "bin": {

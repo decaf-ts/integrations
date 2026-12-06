@@ -87,7 +87,6 @@ export class KeycloakAuthHandler extends AuthHandler<
 
   protected override async validateAuth(
     data: KeycloakAuthData,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _request: AuthRequestLike
   ): Promise<void> {
     if (data.isPublic) return;

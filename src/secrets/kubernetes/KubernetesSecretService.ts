@@ -109,6 +109,10 @@ export class KubernetesSecretService extends ClientBasedSecretService<
   CoreV1Api,
   KubernetesSecretServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   readonly provider: SecretProvider = "kubernetes";
 
   protected configFromEnvironment():

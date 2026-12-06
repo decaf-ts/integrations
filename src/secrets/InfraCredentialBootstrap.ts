@@ -19,6 +19,19 @@ import type {
 } from "./core";
 import { FsSecretService } from "./fs";
 
+export type InfraSecretProvider =
+  | "filesystem"
+  | "aws-secrets-manager"
+  | "kubernetes"
+  | "1password"
+  | "azure-key-vault"
+  | "gcp-secret-manager"
+  | "hashicorp-vault";
+
+export const DEFAULT_INFRA_SECRET_PROVIDER: InfraSecretProvider = "filesystem";
+
+export const INFRA_SECRET_PROVIDER_ENV = "DECAF_INFRA_SECRET_PROVIDER";
+
 /**
  * @description Minimal secret-store contract required by the credential bootstrap
  * @summary Structural subset of the secret service API (`store`, `retrieve`,
@@ -151,10 +164,83 @@ export class InfraCredentialBootstrap {
  * @param {any[]} args - `boot()` arguments forwarded to the `FsSecretService` (config and optional `Context`).
  * @returns {Promise<InfraCredentialBootstrap>} The bootstrap backed by the booted service.
  */
+export async function createInfraSecretService(
+  provider: InfraSecretProvider = DEFAULT_INFRA_SECRET_PROVIDER,
+  ...args: any[]
+): Promise<InfraSecretStore> {
+  switch (provider) {
+    case "filesystem": {
+      const service = new FsSecretService();
+      await service.boot(...args);
+      return service;
+    }
+    case "aws-secrets-manager": {
+      const mod = await import("./aws");
+      const service = new mod.AwsSecretService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    case "azure-key-vault": {
+      const mod = await import("./azure");
+      const service = new mod.AzureKeyVaultSecretService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    case "gcp-secret-manager": {
+      const mod = await import("./gcp");
+      const service = new mod.GcpSecretManagerService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    case "kubernetes": {
+      const mod = await import("./kubernetes");
+      const service = new mod.KubernetesSecretService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    case "1password": {
+      const mod = await import("./onepassword");
+      const service = new mod.OnePasswordSecretService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    case "hashicorp-vault": {
+      const mod = await import("./vault");
+      const service = new mod.VaultSecretService();
+      await service.boot(...args);
+      return service as unknown as InfraSecretStore;
+    }
+    default:
+      throw new Error(
+        `Unsupported infrastructure secret provider '${provider}'`
+      );
+  }
+}
+
+export function resolveInfraSecretProvider(
+  override?: InfraSecretProvider
+): InfraSecretProvider {
+  if (override) return override;
+  const env = (globalThis as { process?: { env?: Record<string, string> } })
+    .process?.env?.[INFRA_SECRET_PROVIDER_ENV];
+  if (env) return env as InfraSecretProvider;
+  return DEFAULT_INFRA_SECRET_PROVIDER;
+}
+
+export async function createInfraCredentialBootstrapFor(
+  provider: InfraSecretProvider,
+  ...args: any[]
+): Promise<InfraCredentialBootstrap> {
+  const service = await createInfraSecretService(provider, ...args);
+  return new InfraCredentialBootstrap(service);
+}
+
 export async function createInfraCredentialBootstrap(
   ...args: any[]
 ): Promise<InfraCredentialBootstrap> {
-  const service = new FsSecretService();
-  await service.boot(...args);
-  return new InfraCredentialBootstrap(service);
+  return createInfraCredentialBootstrapFor(
+    resolveInfraSecretProvider(),
+    ...args
+  );
 }
+

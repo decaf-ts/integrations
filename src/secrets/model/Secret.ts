@@ -25,6 +25,12 @@ export interface SecretEncryptionMetadata {
   aad?: string;
   /** @description Optional salt used when deriving the key from the master secret. */
   salt?: string;
+  /** @description Key-derivation version; legacy rows omit it and decrypt with the v1 path. */
+  kdf?: string;
+  /** @description Pepper row used to derive the key (peppered KDF only). */
+  pepperId?: string;
+  /** @description Pepper version recorded for rotation auditing (peppered KDF only). */
+  pepperVersion?: string;
 }
 
 /**

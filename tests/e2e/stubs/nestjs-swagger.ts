@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars*/
 /**
  * @module integrations/tests/e2e/stubs/nestjs-swagger
  * @summary Minimal test-only stand-in for `@nestjs/swagger`.

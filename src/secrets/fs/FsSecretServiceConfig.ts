@@ -29,6 +29,17 @@ export const DEFAULT_FS_SECRET_KEY_ID = "fs-default-key";
  * per-secret encryption keys are derived; `rootPath` and `keyId` fall back to
  * {@link DEFAULT_FS_SECRET_ROOT} and {@link DEFAULT_FS_SECRET_KEY_ID}.
  */
+export interface FsSecretPepperConfig {
+  /** @description When `false`, the filesystem store uses the legacy (pepper-free) KDF. */
+  enabled?: boolean;
+  /** @description Base64 pepper value supplied by the host/secret provider. */
+  value?: string;
+  /** @description Stable pepper identifier recorded in the envelope. */
+  id?: string;
+  /** @description Pepper version recorded for rotation auditing. */
+  version?: string;
+}
+
 export interface FsSecretServiceConfig extends SecretServiceConfig {
   /** @description Fixed provider discriminator for the filesystem backend. */
   provider: "filesystem";
@@ -38,4 +49,6 @@ export interface FsSecretServiceConfig extends SecretServiceConfig {
   keySecret: string;
   /** @description Optional encryption key id recorded in envelopes; defaults to `fs-default-key`. */
   keyId?: string;
+  /** @description Optional host-supplied pepper (infra credentials default FS, pepper optional). */
+  pepper?: FsSecretPepperConfig;
 }

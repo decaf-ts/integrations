@@ -116,6 +116,10 @@ export class VaultSecretService extends ClientBasedSecretService<
   VaultKvV2Client,
   VaultSecretServiceConfig
 > {
+  constructor() {
+    super();
+  }
+
   readonly provider: SecretProvider = "hashicorp-vault";
 
   protected configFromEnvironment(): VaultSecretServiceConfig | undefined {

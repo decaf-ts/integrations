@@ -54,9 +54,11 @@ describe("plugins/sdk public exports", () => {
     expect(typeof sdk.requireContribution).toBe("function");
   });
 
-  it("exposes the bundled skill provider", () => {
-    expect(typeof sdk.BundledSkillProvider).toBe("function");
-    expect(typeof sdk.createBundledSkillProvider).toBe("function");
+  it("no longer exposes the bundled skill provider (relocated to @decaf-ts/harness-plugin-sdk)", () => {
+    const surface = sdk as Record<string, unknown>;
+    expect("BundledSkillProvider" in surface).toBe(false);
+    expect("createBundledSkillProvider" in surface).toBe(false);
+    expect("BUNDLED_SKILL_NAME_PATTERN" in surface).toBe(false);
   });
 
   it("re-exports the standalone plugin decorators", () => {

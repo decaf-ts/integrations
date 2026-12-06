@@ -11,3 +11,6 @@ export * from "./SecretName";
 export * from "./SecretReference";
 export * from "./SecretService";
 export * from "./ClientBasedSecretService";
+export * from "./SecretKdf";
+export * from "./SecretEnvelope";
+export * from "./SecretServiceRegistry";
