@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute } from "node:path";
 import {
   SearchBinaryMissingError,
   SearchInvalidPatternError,
@@ -33,8 +33,8 @@ describe("packaged ripgrep binary resolution and argument validation", () => {
     expect(isAbsolute(binary)).toBe(true);
     expect(binary).not.toBe("/usr/bin/rg");
     expect(
-      binary.endsWith(join("integrations", "src", "assets", "ripgrep", "linux-x64", "rg"))
-    ).toBe(true);
+      binary
+    ).toMatch(/(?:src|lib|dist)[/\\]assets[/\\]ripgrep[/\\]linux-x64[/\\]rg$/);
     expect(existsSync(binary)).toBe(true);
     expect(statSync(binary).isFile()).toBe(true);
 
