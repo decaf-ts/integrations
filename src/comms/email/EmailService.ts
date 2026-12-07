@@ -386,15 +386,25 @@ export class EmailService extends HttpApiService<EmailServiceConfig> {
    * @returns The fetched IMAP message records
    * @throws {InternalError} when `imapflow` is not installed, no `host` is configured, or the IMAP session fails
    */
+  /**
+   * @description Loads the optional `imapflow` package dynamically
+   * @summary Keeps the provider optional (the specifier stays dynamic so no
+   * static/bundled import is emitted) while exposing a protected seam so the
+   * installed/absent branches can be exercised deterministically in tests
+   * without depending on the developer's `node_modules`.
+   * @returns The imported module namespace, or a rejection when it is absent.
+   */
+  protected async importImapFlow(): Promise<{ ImapFlow?: unknown }> {
+    const moduleName = "imapflow";
+    return (await import(moduleName)) as { ImapFlow?: unknown };
+  }
+
   async listImapMessages(
     query: EmailInboxQuery = {}
   ): Promise<Array<Record<string, unknown>>> {
     let ImapFlow: unknown;
     try {
-      const moduleName = "imapflow";
-      const imported = (await import(moduleName)) as {
-        ImapFlow?: unknown;
-      };
+      const imported = await this.importImapFlow();
       ImapFlow = imported.ImapFlow;
       if (!ImapFlow) throw new Error("imapflow did not export ImapFlow");
     } catch {

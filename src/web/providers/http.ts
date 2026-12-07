@@ -4,6 +4,7 @@ import {
   normalizeAllowlist,
   type UrlPolicyOptions,
 } from "../allowlist";
+import { resolveEgressTarget } from "../egress";
 import { WebError } from "../errors";
 import type {
   WebFetchBody,
@@ -43,6 +44,7 @@ export class HttpFetchProvider implements WebFetchProvider {
   private readonly maxRedirects: number;
   private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly injectedFetch: boolean;
 
   constructor(options: HttpFetchProviderOptions = {}) {
     this.id = options.id ?? "http";
@@ -56,6 +58,7 @@ export class HttpFetchProvider implements WebFetchProvider {
     this.maxRedirects =
       options.maxRedirects ?? DEFAULT_HTTP_FETCH_CONFIG.maxRedirects;
     this.userAgent = options.userAgent ?? DEFAULT_HTTP_FETCH_CONFIG.userAgent;
+    this.injectedFetch = options.fetchImpl !== undefined;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -112,6 +115,12 @@ export class HttpFetchProvider implements WebFetchProvider {
     let redirectsFollowed = 0;
 
     for (;;) {
+      if (!this.injectedFetch) {
+        await resolveEgressTarget(currentUrl, {
+          allowPrivateHosts: this.allowPrivateHosts,
+          allowlist: this.allowlist,
+        });
+      }
       const response = await this.requestOnce(currentUrl, signal);
       if (isRedirectStatus(response.status)) {
         const location = response.headers.get("location");

@@ -27,6 +27,17 @@
       },
       "default": "./lib/esm/cache/index.js"
     },
+    "./web": {
+      "import": {
+        "types": "./lib/types/web/index.d.mts",
+        "default": "./lib/esm/web/index.js"
+      },
+      "require": {
+        "types": "./lib/types/web/index.d.cts",
+        "default": "./lib/cjs/web/index.cjs"
+      },
+      "default": "./lib/esm/web/index.js"
+    },
     "./a2a": {
       "import": {
         "types": "./lib/types/a2a/index.d.mts",
@@ -854,7 +865,7 @@
     "@azure/keyvault-secrets": "^4.12.0",
     "@azure/storage-blob": "^12.34.0",
     "@decaf-ts/cli": "^0.14.1",
-    "@decaf-ts/for-nest": "^1.0.0",
+    "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/for-testing": "^1.4.0",
     "@decaf-ts/utils": "^2.3.0",
     "@google-cloud/secret-manager": "^7.2.0",
@@ -1030,17 +1041,17 @@
   },
   "dependencies": {
     "@decaf-ts/as-zod": "^1.18.0",
-    "@decaf-ts/core": "^1.0.0",
-    "@decaf-ts/crypto": "^1.0.0",
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/crypto": "^1.1.0",
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/for-http": "^1.0.0",
-    "@decaf-ts/for-nano": "^1.0.0",
+    "@decaf-ts/for-http": "^1.2.0",
+    "@decaf-ts/for-nano": "^1.1.0",
     "@decaf-ts/injectable-decorators": "^1.23.0",
     "@decaf-ts/logging": "^1.0.0",
     "@decaf-ts/transactional-decorators": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.0.0"
+    "@decaf-ts/ui-decorators": "^1.2.0"
   },
   "bin": {
     "create-decaf-plugin": "./bin/create-decaf-plugin.mjs",

@@ -248,4 +248,52 @@ describe("RssService.fetchFeed — guarded transport", () => {
       service.fetchFeed("https://example.test/slow.xml")
     ).rejects.toThrow(/request failed/);
   });
+
+  it("blocks a literal metadata/loopback feed URL before any fetch", async () => {
+    for (const url of [
+      "http://169.254.169.254/latest/meta-data/",
+      "http://127.0.0.1:8080/feed",
+      "http://[::1]/feed",
+      "http://10.0.0.1/feed",
+    ]) {
+      const fetchImpl = jest.fn() as unknown as typeof fetch;
+      const service = new RssService({}, { fetch: fetchImpl });
+      await expect(service.fetchFeed(url)).rejects.toThrow(/private|loopback|metadata|blocked/i);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
+  it("re-validates a redirect hop and blocks a pivot to a metadata host", async () => {
+    const fetchImpl = jest.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://169.254.169.254/latest/meta-data/" },
+        })
+    ) as unknown as typeof fetch;
+    const service = new RssService({}, { fetch: fetchImpl });
+    await expect(
+      service.fetchFeed("https://example.test/feed.xml")
+    ).rejects.toThrow(/private|loopback|metadata|blocked/i);
+    // The metadata host must never be contacted.
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a same-host redirect to a validated destination", async () => {
+    let calls = 0;
+    const fetchImpl = jest.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/feed.xml" },
+        });
+      }
+      return new Response(RSS2, { status: 200 });
+    }) as unknown as typeof fetch;
+    const service = new RssService({}, { fetch: fetchImpl });
+    const feed = await service.fetchFeed("https://example.test/feed.xml");
+    expect(feed.items).toHaveLength(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
 });

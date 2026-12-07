@@ -195,4 +195,55 @@ describe("ICalService.fetchCalendar — guarded transport", () => {
       service.fetchCalendar("https://example.test/calendar.ics")
     ).rejects.toThrow(/above the 8-byte limit/);
   });
+
+  it("blocks a literal metadata/loopback calendar URL before any fetch", async () => {
+    for (const url of [
+      "http://169.254.169.254/latest/meta-data/",
+      "http://127.0.0.1:8080/calendar.ics",
+      "http://[::1]/calendar.ics",
+      "http://10.0.0.1/calendar.ics",
+    ]) {
+      const fetchImpl = jest.fn() as unknown as typeof fetch;
+      const service = new ICalService({}, { fetch: fetchImpl });
+      await expect(service.fetchCalendar(url)).rejects.toThrow(
+        /private|loopback|metadata|blocked/i
+      );
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
+  it("re-validates a redirect hop and blocks a pivot to a metadata host", async () => {
+    const fetchImpl = jest.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://169.254.169.254/latest/meta-data/" },
+        })
+    ) as unknown as typeof fetch;
+    const service = new ICalService({}, { fetch: fetchImpl });
+    await expect(
+      service.fetchCalendar("https://example.test/calendar.ics")
+    ).rejects.toThrow(/private|loopback|metadata|blocked/i);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a same-host redirect to a validated destination", async () => {
+    let calls = 0;
+    const fetchImpl = jest.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/calendar.ics" },
+        });
+      }
+      return new Response(ICS, { status: 200 });
+    }) as unknown as typeof fetch;
+    const service = new ICalService({}, { fetch: fetchImpl });
+    const calendar = await service.fetchCalendar(
+      "https://example.test/calendar.ics"
+    );
+    expect(calendar.events).toHaveLength(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
 });

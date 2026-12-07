@@ -502,7 +502,8 @@ describe("CredentialService", () => {
     );
     const { service } = createService(new FakeSecretStore(), repository);
 
-    const summaries: CredentialSummary[] = await service.listCredentials();
+    const summaries: CredentialSummary[] =
+      await service.listCredentials("tenant-1");
 
     expect(summaries).toHaveLength(2);
     expect(summaries[0]).toMatchObject({

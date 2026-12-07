@@ -85,13 +85,42 @@ export class KeycloakAuthHandler extends AuthHandler<
     return this.parseFromRequest(request);
   }
 
+  /**
+   * Projects the *verified* token payload back onto the auth data.
+   *
+   * `parseFromRequest` decodes the payload so metadata is available early, but
+   * only the payload returned by `decodeAuthToken` (signature/JWKS verified) is
+   * trusted for the bound principal. Overridable so namespace-aware variants can
+   * add provider-specific claims without repeating the verification logic.
+   */
+  protected verifiedClaimsOf(
+    payload: KeycloakAccessTokenPayload | null,
+    token: string
+  ): Partial<KeycloakAuthData> {
+    return {
+      user: payload?.email ?? payload?.preferred_username,
+      organization: payload?.aud || payload?.azp || getRealmFromIssuer(token),
+      roles: extractKeycloakRoles(payload),
+    };
+  }
+
   protected override async validateAuth(
     data: KeycloakAuthData,
     _request: AuthRequestLike
   ): Promise<void> {
     if (data.isPublic) return;
     if (!data.token) throw new AuthorizationError("Token not found");
-    await this.jwt().decodeAuthToken<KeycloakAccessTokenPayload>(data.token);
+    const payload =
+      await this.jwt().decodeAuthToken<KeycloakAccessTokenPayload>(data.token);
+    // Never trust the decode-only parse for the bound identity: overwrite it
+    // with claims read from the verified payload.
+    const verified = this.verifiedClaimsOf(payload, data.token);
+    data.user = verified.user;
+    data.organization = verified.organization;
+    data.roles = verified.roles ?? [];
+    if (verified.namespaces !== undefined) {
+      data.namespaces = verified.namespaces;
+    }
   }
 }
 
@@ -108,6 +137,16 @@ export class KeycloakNamespaceAuthHandler extends KeycloakAuthHandler {
     );
     return {
       ...data,
+      namespaces: extractKeycloakNamespaces(payload),
+    };
+  }
+
+  protected override verifiedClaimsOf(
+    payload: KeycloakAccessTokenPayload | null,
+    token: string
+  ): Partial<KeycloakAuthData> {
+    return {
+      ...super.verifiedClaimsOf(payload, token),
       namespaces: extractKeycloakNamespaces(payload),
     };
   }

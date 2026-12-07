@@ -244,3 +244,21 @@ CREATE TABLE secrets (
   org_unit_id uuid,
   owner_principal_id uuid
 );
+
+-- DECAF-895 model-backed secret service peppers. Global/tenant pepper rows are
+-- read and created by `SecretPepperService` through the same TypeORM adapter as
+-- `secrets`; they are not tenant-RLS scoped (scope/tenant_id are explicit
+-- columns), so no policy is attached here.
+CREATE TABLE secret_peppers (
+  id uuid PRIMARY KEY,
+  scope text NOT NULL,
+  tenant_id uuid,
+  version text NOT NULL,
+  encrypted_value text NOT NULL,
+  encryption jsonb NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  enabled boolean NOT NULL DEFAULT true,
+  rotated_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

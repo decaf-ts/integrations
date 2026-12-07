@@ -106,7 +106,7 @@ describe("CredentialService (RAM)", () => {
     expect(rows[0].encryption.salt).toBeTruthy();
 
     await expect(
-      secretService.retrieve(created.secretName)
+      secretService.retrieve(created.secretName, { tenantId: tenant.id })
     ).resolves.toBe("plaintext-database-password");
   });
 
@@ -137,7 +137,7 @@ describe("CredentialService (RAM)", () => {
       metadata: { label: "summary" },
     });
 
-    const summaries = await service.listCredentials();
+    const summaries = await service.listCredentials(tenant.id);
     const summary = summaries.find((item) => item.id === created.id);
 
     expect(summary).toMatchObject({
@@ -169,10 +169,16 @@ describe("CredentialService (RAM)", () => {
     expect(rotated.id).toBe(created.id);
     expect(rotated.updatedAt).toBeInstanceOf(Date);
     await expect(
-      secretService.retrieve(created.secretName, { version: "v2" })
+      secretService.retrieve(created.secretName, {
+        version: "v2",
+        tenantId: tenant.id,
+      })
     ).resolves.toBe("rotating-secret-v2");
     await expect(
-      secretService.retrieve(created.secretName, { version: "v1" })
+      secretService.retrieve(created.secretName, {
+        version: "v1",
+        tenantId: tenant.id,
+      })
     ).rejects.toBeInstanceOf(NotFoundError);
 
     const rows = await secretRowsFor(created.secretName);
@@ -209,9 +215,9 @@ describe("CredentialService (RAM)", () => {
     await expect(service.getCredential(created.id)).rejects.toBeInstanceOf(
       NotFoundError
     );
-    await expect(secretService.exists(created.secretName)).resolves.toBe(
-      false
-    );
+    await expect(
+      secretService.exists(created.secretName, { tenantId: tenant.id })
+    ).resolves.toBe(false);
   });
 
   it("forwards context args to the secret store and repository", async () => {

@@ -258,7 +258,7 @@ export class CredentialService extends BaseModelService<Credential> {
       );
     } catch (error) {
       await service
-        .delete(secretName, { force: true }, ...ctxArgs)
+        .delete(secretName, { force: true, tenantId: input.tenantId }, ...ctxArgs)
         .catch(() => undefined);
       throw error;
     }
@@ -293,7 +293,11 @@ export class CredentialService extends BaseModelService<Credential> {
       await service.rotate(
         existing.secretName,
         input.secret,
-        { newVersion: input.version, aad },
+        {
+          newVersion: input.version,
+          aad,
+          tenantId: relationId(existing.tenant),
+        },
         ...ctxArgs
       );
     } else {
@@ -346,19 +350,42 @@ export class CredentialService extends BaseModelService<Credential> {
   }
 
   /**
-   * @description Lists all credentials as summaries (no secret material)
+   * @description Lists a tenant's credentials as summaries (no secret material)
+   * @summary The tenant scope is mandatory: the credentials are filtered to
+   * rows whose resolved `tenant` relation matches `tenantId`, so the call
+   * cannot enumerate another tenant's credentials even on an adapter without
+   * Postgres RLS. The literal `tenant` relation predicate is applied in code
+   * (the model stores the tenant as a relation, not a scalar column) following
+   * the same pattern as the other namespace services; RLS remains as
+   * defense-in-depth on RLS-capable adapters.
+   * @param {string} tenantId - The tenant whose credentials are listed.
    * @param {any[]} args - Optional trailing decaf `Context` forwarded to the repository.
-   * @returns {Promise<CredentialSummary[]>} Summary records for every credential.
+   * @returns {Promise<CredentialSummary[]>} Summary records for the tenant's credentials.
+   * @throws {ValidationError} When `tenantId` is missing or blank.
    */
-  async listCredentials(...args: any[]): Promise<CredentialSummary[]> {
+  async listCredentials(
+    tenantId: string,
+    ...args: any[]
+  ): Promise<CredentialSummary[]> {
     const { log, ctxArgs } = (
       await this.logCtx(args, "listCredentials", true)
     ).for(this.listCredentials);
-    log.verbose("Listing credentials");
+    const scopedTenant =
+      typeof tenantId === "string" ? tenantId.trim() : "";
+    if (!scopedTenant) {
+      throw new ValidationError(
+        "listCredentials requires a tenantId so credentials cannot be enumerated across tenants"
+      );
+    }
+    log.verbose(`Listing credentials for tenant ${scopedTenant}`);
     const credentials: Credential[] = await this.repo
       .select()
       .execute(...ctxArgs);
-    return credentials.map((credential) => this.toSummary(credential));
+    return credentials
+      .filter(
+        (credential) => relationId(credential.tenant) === scopedTenant
+      )
+      .map((credential) => this.toSummary(credential));
   }
 
   /**
@@ -409,7 +436,11 @@ export class CredentialService extends BaseModelService<Credential> {
     const existing = await this.repo.read(credentialId, ...ctxArgs);
     await this.repo.delete(credentialId, ...ctxArgs);
     const service = await this.secretService(existing.provider);
-    await service.delete(existing.secretName, { force: true }, ...ctxArgs);
+    await service.delete(
+      existing.secretName,
+      { force: true, tenantId: relationId(existing.tenant) },
+      ...ctxArgs
+    );
   }
 
   /**

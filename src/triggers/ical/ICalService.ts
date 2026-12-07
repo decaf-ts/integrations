@@ -1,4 +1,9 @@
 import { BadRequestError } from "@decaf-ts/db-decorators";
+import {
+  allowPrivateEgressFromEnvironment,
+  egressFetch,
+} from "../../web/egress";
+import { WebError } from "../../web/errors";
 
 export interface ICalEvent {
   uid?: string;
@@ -35,6 +40,7 @@ export interface ICalServiceConfig {
 
 export interface ICalServiceOptions {
   fetch?: typeof fetch;
+  allowPrivateHosts?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -177,10 +183,16 @@ function parseDuration(value: string): number | undefined {
 export class ICalService {
   private readonly config: ICalServiceConfig;
   private readonly fetchImpl: typeof fetch;
+  private readonly injectedFetch: boolean;
+  private readonly allowPrivateHosts: boolean;
 
   constructor(config: ICalServiceConfig = {}, options: ICalServiceOptions = {}) {
     this.config = config;
+    this.injectedFetch = options.fetch !== undefined;
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.allowPrivateHosts =
+      options.allowPrivateHosts === true ||
+      allowPrivateEgressFromEnvironment();
   }
 
   parse(source: string): ICalCalendar {
@@ -343,16 +355,27 @@ export class ICalService {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
-      response = await this.fetchImpl(parsed.toString(), {
-        method: "GET",
-        headers: {
-          accept: "text/calendar, text/plain, */*",
-          ...(this.config.headers ?? {}),
+      const result = await egressFetch(
+        parsed,
+        {
+          method: "GET",
+          headers: {
+            accept: "text/calendar, text/plain, */*",
+            ...(this.config.headers ?? {}),
+          },
+          signal: controller.signal,
         },
-        signal: controller.signal,
-        redirect: "follow",
-      });
+        {
+          ...(this.injectedFetch ? { fetchImpl: this.fetchImpl } : {}),
+          allowPrivateHosts: this.allowPrivateHosts,
+          maxRedirects: 5,
+        }
+      );
+      response = result.response;
     } catch (error) {
+      if (error instanceof WebError) {
+        throw new BadRequestError(error.message);
+      }
       throw new BadRequestError(
         `iCalendar request failed: ${
           error instanceof Error ? error.message : String(error)

@@ -3,6 +3,8 @@
 // `playwright` (and its chromium), or injects its own {@link BrowserDriver}.
 // An unbound provider fails closed — a page is never fabricated.
 
+import { isBlockedHostname } from "../web/allowlist";
+import { resolveEgressTarget } from "../web/egress";
 import { BrowserBindingError } from "./errors";
 import {
   BROWSER_DEFAULT_TIMEOUT_MS,
@@ -34,7 +36,22 @@ interface PlaywrightKeyboard {
   press(key: string, options?: Record<string, unknown>): Promise<void>;
 }
 
+interface PlaywrightRequest {
+  url(): string;
+  isNavigationRequest?(): boolean;
+}
+
+interface PlaywrightRoute {
+  request?(): PlaywrightRequest;
+  continue(): Promise<void> | void;
+  abort(errorCode?: string): Promise<void> | void;
+}
+
 interface PlaywrightPage {
+  route?(
+    url: string,
+    handler: (route: PlaywrightRoute) => Promise<void> | void
+  ): Promise<void>;
   goto(
     url: string,
     options?: Record<string, unknown>
@@ -162,6 +179,11 @@ export class PlaywrightBrowserProvider implements BrowserDriver {
   private sharedPage?: PlaywrightPage;
   private readonly threadContexts = new Map<string, PlaywrightContext>();
   private readonly threadPages = new Map<string, PlaywrightPage>();
+  private readonly pagePolicies = new WeakMap<
+    PlaywrightPage,
+    { allowPrivateHosts: boolean }
+  >();
+  private readonly guardedPages = new WeakSet<PlaywrightPage>();
 
   private async moduleFor(): Promise<PlaywrightModule> {
     this.module = this.module ?? (await loadPlaywright());
@@ -219,20 +241,92 @@ export class PlaywrightBrowserProvider implements BrowserDriver {
   ): Promise<PlaywrightPage> {
     const context = await this.ensureContext(config, threadId);
     if (this.scopeOf(config) === "shared") {
-      if (this.sharedPage && !this.sharedPage.isClosed()) return this.sharedPage;
+      if (this.sharedPage && !this.sharedPage.isClosed()) {
+        await this.guardPage(this.sharedPage, config);
+        return this.sharedPage;
+      }
       const existing = context.pages();
       const page = existing[0] ?? (await context.newPage());
       page.setDefaultTimeout?.(timeoutOf(config));
       this.sharedPage = page;
+      await this.guardPage(page, config);
       return page;
     }
     const key = threadKey(threadId);
     const existing = this.threadPages.get(key);
-    if (existing && !existing.isClosed()) return existing;
+    if (existing && !existing.isClosed()) {
+      await this.guardPage(existing, config);
+      return existing;
+    }
     const page = await context.newPage();
     page.setDefaultTimeout?.(timeoutOf(config));
     this.threadPages.set(key, page);
+    await this.guardPage(page, config);
     return page;
+  }
+
+  /**
+   * Installs a request guard that re-checks every navigation (including
+   * redirect hops) and every literal-blocked subresource against the egress
+   * policy. The guard never widens a policy with a private host unless the
+   * trusted caller opted in.
+   */
+  private async guardPage(
+    page: PlaywrightPage,
+    config: BrowserConfig
+  ): Promise<void> {
+    this.pagePolicies.set(page, {
+      allowPrivateHosts: config.allowPrivateHosts === true,
+    });
+    if (this.guardedPages.has(page) || typeof page.route !== "function") {
+      return;
+    }
+    this.guardedPages.add(page);
+    try {
+      await page.route("**/*", async (route: PlaywrightRoute) => {
+        try {
+          const policy = this.pagePolicies.get(page);
+          if (policy?.allowPrivateHosts === true) {
+            await route.continue();
+            return;
+          }
+          const request = route.request?.();
+          const raw = request?.url?.();
+          if (typeof raw !== "string") {
+            await route.continue();
+            return;
+          }
+          let url: URL;
+          try {
+            url = new URL(raw);
+          } catch {
+            await route.abort();
+            return;
+          }
+          if (url.protocol !== "http:" && url.protocol !== "https:") {
+            await route.continue();
+            return;
+          }
+          if (isBlockedHostname(url.hostname)) {
+            await route.abort();
+            return;
+          }
+          if (request?.isNavigationRequest?.() === true) {
+            await resolveEgressTarget(url, { allowPrivateHosts: false });
+          }
+          await route.continue();
+        } catch {
+          try {
+            await route.abort();
+          } catch {
+            // a route that cannot be aborted is not a page failure
+          }
+        }
+      });
+    } catch {
+      // route interception is best-effort; BrowserService still statically
+      // validates the navigation destination before every action.
+    }
   }
 
   private resetState(): void {

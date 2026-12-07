@@ -97,6 +97,15 @@ export interface RetrieveSecretOptions {
   includeMetadata?: boolean;
   namespace?: string;
   /**
+   * @description Explicit tenant scope for the read. When present, only rows
+   * whose `tenantId` matches are returned; when omitted, only unscoped rows
+   * (`tenantId IS NULL`) are considered, so a caller can never reach another
+   * tenant's secret. This predicate is the authorization boundary on adapters
+   * without Postgres RLS; on RLS-capable adapters the policy remains as
+   * defense-in-depth.
+   */
+  tenantId?: string;
+  /**
    * @description Optional AAD override; envelopes that recorded an AAD always
    * use the recorded value so tampering with the caller cannot relax binding.
    */
@@ -107,11 +116,24 @@ export interface DeleteSecretOptions {
   force?: boolean;
   version?: string;
   namespace?: string;
+  /**
+   * @description Explicit tenant scope for the delete. When present, only rows
+   * whose `tenantId` matches are deleted; when omitted, only unscoped rows
+   * (`tenantId IS NULL`) are considered. Fail-closed: another tenant's secret
+   * is never reachable by name.
+   */
+  tenantId?: string;
 }
 
 export interface ExistsSecretOptions {
   version?: string;
   namespace?: string;
+  /**
+   * @description Explicit tenant scope for the existence check. When present,
+   * only rows whose `tenantId` matches are counted; when omitted, only
+   * unscoped rows (`tenantId IS NULL`) are considered.
+   */
+  tenantId?: string;
 }
 
 export interface ListSecretsOptions {
@@ -120,12 +142,25 @@ export interface ListSecretsOptions {
   tags?: Record<string, string>;
   enabled?: boolean;
   namespace?: string;
+  /**
+   * @description Explicit tenant scope for the listing. When present, only
+   * rows whose `tenantId` matches are returned; when omitted, only unscoped
+   * rows (`tenantId IS NULL`) are returned, so the call cannot enumerate
+   * another tenant's secrets.
+   */
+  tenantId?: string;
 }
 
 export interface SecretMetadataOptions {
   version?: string;
   includeTags?: boolean;
   namespace?: string;
+  /**
+   * @description Explicit tenant scope for the metadata read. When present,
+   * only rows whose `tenantId` matches are returned; when omitted, only
+   * unscoped rows (`tenantId IS NULL`) are considered.
+   */
+  tenantId?: string;
 }
 
 export interface RotateSecretOptions {
@@ -134,4 +169,11 @@ export interface RotateSecretOptions {
   keyId?: string;
   namespace?: string;
   aad?: string;
+  /**
+   * @description Explicit tenant scope for the rotation. When present, only a
+   * row whose `tenantId` matches is rotated; when omitted, only an unscoped
+   * row (`tenantId IS NULL`) is considered. Fail-closed: another tenant's
+   * secret is never overwritten by name.
+   */
+  tenantId?: string;
 }

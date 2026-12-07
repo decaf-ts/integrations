@@ -9,8 +9,11 @@ const BLOCKED_HOSTNAMES = new Set([
   "localhost",
   "metadata",
   "metadata.google.internal",
+  "metadata.goog",
   "instance-data",
   "instance-data.ec2.internal",
+  "kubernetes.default",
+  "kubernetes.default.svc",
 ]);
 
 const PRIVATE_IPV4_RANGES: ReadonlyArray<readonly [string, number]> = [
@@ -20,7 +23,15 @@ const PRIVATE_IPV4_RANGES: ReadonlyArray<readonly [string, number]> = [
   ["127.0.0.0", 8],
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
   ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+  ["255.255.255.255", 32],
 ];
 
 export function normalizeAllowlist(
@@ -66,12 +77,18 @@ export function isExactAllowedHost(
   });
 }
 
+export function isBlockedAddress(address: string): boolean {
+  const value = normalizeHost(address);
+  if (isIP(value) === 4) return isPrivateIpv4(value);
+  if (isIP(value) === 6) return isPrivateIpv6(value);
+  return true;
+}
+
 export function isBlockedHostname(hostname: string): boolean {
   const host = normalizeHost(hostname);
   if (BLOCKED_HOSTNAMES.has(host)) return true;
   if (host.endsWith(".localhost")) return true;
-  if (isIP(host) === 4) return isPrivateIpv4(host);
-  if (isIP(host) === 6) return isPrivateIpv6(host);
+  if (isIP(host) !== 0) return isBlockedAddress(host);
   return false;
 }
 
@@ -169,9 +186,32 @@ function isPrivateIpv6(address: string): boolean {
   const value = address.toLowerCase();
   if (value === "::1" || value === "::") return true;
   if (value.startsWith("::ffff:")) {
-    return isPrivateIpv4(value.slice("::ffff:".length));
+    const mapped = decodeMappedIpv4(value.slice("::ffff:".length));
+    return mapped === null ? true : isPrivateIpv4(mapped);
   }
-  const first = parseInt(value.split(":")[0] || "0", 16);
+  const groups = value.split(":");
+  const first = parseInt(groups[0] || "0", 16);
   if (!Number.isFinite(first)) return true;
-  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+  if ((first & 0xfe00) === 0xfc00) return true;
+  if ((first & 0xffc0) === 0xfe80) return true;
+  if ((first & 0xff00) === 0xff00) return true;
+  if (first === 0x2001 && parseInt(groups[1] || "0", 16) === 0x0db8) return true;
+  return false;
+}
+
+function decodeMappedIpv4(rest: string): string | null {
+  if (rest.includes(".")) {
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(rest) ? rest : null;
+  }
+  const groups = rest.split(":");
+  if (groups.length !== 2) return null;
+  const high = parseInt(groups[0], 16);
+  const low = parseInt(groups[1], 16);
+  if (!Number.isFinite(high) || !Number.isFinite(low)) return null;
+  return [
+    (high >> 8) & 0xff,
+    high & 0xff,
+    (low >> 8) & 0xff,
+    low & 0xff,
+  ].join(".");
 }

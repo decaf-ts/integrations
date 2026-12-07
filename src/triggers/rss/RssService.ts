@@ -1,4 +1,9 @@
 import { BadRequestError } from "@decaf-ts/db-decorators";
+import {
+  allowPrivateEgressFromEnvironment,
+  egressFetch,
+} from "../../web/egress";
+import { WebError } from "../../web/errors";
 import { parseXml, type XmlNode } from "./xml";
 
 export interface FeedEnclosure {
@@ -40,6 +45,7 @@ export interface RssServiceConfig {
 
 export interface RssServiceOptions {
   fetch?: typeof fetch;
+  allowPrivateHosts?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -133,10 +139,16 @@ function atomItem(node: XmlNode): FeedItem {
 export class RssService {
   private readonly config: RssServiceConfig;
   private readonly fetchImpl: typeof fetch;
+  private readonly injectedFetch: boolean;
+  private readonly allowPrivateHosts: boolean;
 
   constructor(config: RssServiceConfig = {}, options: RssServiceOptions = {}) {
     this.config = config;
+    this.injectedFetch = options.fetch !== undefined;
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.allowPrivateHosts =
+      options.allowPrivateHosts === true ||
+      allowPrivateEgressFromEnvironment();
   }
 
   parse(source: string): Feed {
@@ -212,17 +224,28 @@ export class RssService {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
-      response = await this.fetchImpl(parsed.toString(), {
-        method: "GET",
-        headers: {
-          accept:
-            "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-          ...(this.config.headers ?? {}),
+      const result = await egressFetch(
+        parsed,
+        {
+          method: "GET",
+          headers: {
+            accept:
+              "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+            ...(this.config.headers ?? {}),
+          },
+          signal: controller.signal,
         },
-        signal: controller.signal,
-        redirect: "follow",
-      });
+        {
+          ...(this.injectedFetch ? { fetchImpl: this.fetchImpl } : {}),
+          allowPrivateHosts: this.allowPrivateHosts,
+          maxRedirects: 5,
+        }
+      );
+      response = result.response;
     } catch (error) {
+      if (error instanceof WebError) {
+        throw new BadRequestError(error.message);
+      }
       throw new BadRequestError(
         `RSS feed request failed: ${
           error instanceof Error ? error.message : String(error)

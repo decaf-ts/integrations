@@ -2,6 +2,7 @@
 // (agent card discovery, message/send, tasks/get, tasks/cancel) over HTTP and
 // fails closed when no transport is bound or the external agent is unreachable.
 
+import { egressFetch } from "../web/egress";
 import {
   a2aAgentCardFromJson,
   a2aCardUrlFor,
@@ -149,10 +150,19 @@ export class A2AClient {
     external?.addEventListener("abort", onAbort, { once: true });
     const fetchImpl = this.requireFetch();
     try {
-      const response = await fetchImpl(url, {
-        ...init,
-        signal: controller.signal,
-      });
+      const result = await egressFetch(
+        url,
+        {
+          ...init,
+          signal: controller.signal,
+        },
+        {
+          ...(this.fetchImpl ? { fetchImpl } : {}),
+          allowPrivateHosts: this.allowPrivateHosts,
+          maxRedirects: 5,
+        }
+      );
+      const response = result.response;
       const text = await response.text();
       let body: unknown = undefined;
       if (text.trim() !== "") {

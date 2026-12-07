@@ -102,6 +102,34 @@ export class ModelSecretService extends ClientBasedSecretService<
     super();
   }
 
+  /*
+   * Tenant-isolation contract for model-backed secrets.
+   *
+   * Every name-based read/mutation below carries an explicit tenant predicate:
+   * when a tenant id is supplied (via the operation options or the
+   * `SecretReference`), only rows with that `tenantId` are read, overwritten, or
+   * deleted; when none is supplied, the query is confined to unscoped rows
+   * (`tenantId IS NULL`). A caller therefore can never enumerate, rotate,
+   * overwrite, or delete another tenant's secret by name, even on an adapter
+   * without Postgres RLS. On an RLS-capable adapter the namespace policies
+   * remain as defense-in-depth on top of this predicate.
+   */
+  private tenantScope(tenantId?: string | null): Condition<Secret> {
+    const normalized = typeof tenantId === "string" ? tenantId.trim() : "";
+    return normalized
+      ? Condition.attr<Secret>("tenantId").eq(normalized)
+      : Condition.attr<Secret>("tenantId").exists(false);
+  }
+
+  private scopedTenantId(
+    nameOrRef: SecretName | SecretReference,
+    options: { tenantId?: string }
+  ): string | undefined {
+    const fromReference =
+      typeof nameOrRef === "object" ? nameOrRef.tenantId : undefined;
+    return options.tenantId ?? fromReference;
+  }
+
   private async pepperService(): Promise<SecretPepperService | undefined> {
     if (this.config.pepper?.enabled === false) return undefined;
     if (this.pepperServiceInstance) return this.pepperServiceInstance;
@@ -258,7 +286,11 @@ export class ModelSecretService extends ClientBasedSecretService<
     const targetVersion = options.version ?? "";
     const existing = await this.client
       .select()
-      .where(Condition.attr<Secret>("name").eq(normalizedName))
+      .where(
+        Condition.attr<Secret>("name")
+          .eq(normalizedName)
+          .and(this.tenantScope(options.tenantId))
+      )
       .execute(...ctxArgs);
     const duplicate = existing.some(
       (row: Secret) => (row.version ?? "") === targetVersion
@@ -338,7 +370,9 @@ export class ModelSecretService extends ClientBasedSecretService<
 
     const normalizedName = normalizeSecretName(name);
 
-    let condition = Condition.attr<Secret>("name").eq(normalizedName);
+    let condition = Condition.attr<Secret>("name")
+      .eq(normalizedName)
+      .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)));
 
     if (version) {
       condition = condition.and(Condition.attr<Secret>("version").eq(version));
@@ -518,7 +552,9 @@ export class ModelSecretService extends ClientBasedSecretService<
 
     const normalizedName = normalizeSecretName(name);
 
-    let filter = Condition.attr<Secret>("name").eq(normalizedName);
+    let filter = Condition.attr<Secret>("name")
+      .eq(normalizedName)
+      .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)));
     const version = options.version;
     if (version) {
       filter = filter.and(Condition.attr<Secret>("version").eq(version));
@@ -580,7 +616,9 @@ export class ModelSecretService extends ClientBasedSecretService<
 
     const normalizedName = normalizeSecretName(name);
 
-    let filter = Condition.attr<Secret>("name").eq(normalizedName);
+    let filter = Condition.attr<Secret>("name")
+      .eq(normalizedName)
+      .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)));
     filter = filter.and(Condition.attr<Secret>("enabled").eq(true));
 
     const version =
@@ -612,15 +650,17 @@ export class ModelSecretService extends ClientBasedSecretService<
     );
     log.verbose("Listing secrets");
 
-    let condition: Condition<Secret> | null = null;
+    let condition = this.tenantScope(options.tenantId);
 
     if (options.enabled !== undefined) {
-      condition = Condition.attr<Secret>("enabled").eq(options.enabled);
+      condition = condition.and(
+        Condition.attr<Secret>("enabled").eq(options.enabled)
+      );
     }
 
     const secrets: Secret[] = await this.client
       .select()
-      .where(condition || Condition.attr<Secret>("name").dif(null))
+      .where(condition)
       .execute(...ctxArgs);
 
     return secrets.map((secret: Secret) => ({
@@ -674,7 +714,9 @@ export class ModelSecretService extends ClientBasedSecretService<
 
     const normalizedName = normalizeSecretName(name);
 
-    let filter = Condition.attr<Secret>("name").eq(normalizedName);
+    let filter = Condition.attr<Secret>("name")
+      .eq(normalizedName)
+      .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)));
 
     const version =
       options.version ??
@@ -745,7 +787,9 @@ export class ModelSecretService extends ClientBasedSecretService<
     log.verbose(`Rotating secret ${nameStr}`);
 
     const normalizedName = normalizeSecretName(nameStr);
-    let condition = Condition.attr<Secret>("name").eq(normalizedName);
+    let condition = Condition.attr<Secret>("name")
+      .eq(normalizedName)
+      .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)));
     condition = condition.and(Condition.attr<Secret>("enabled").eq(true));
 
     const version =
@@ -771,7 +815,11 @@ export class ModelSecretService extends ClientBasedSecretService<
     if (targetVersion !== (existing.version ?? "")) {
       const rows = await this.client
         .select()
-        .where(Condition.attr<Secret>("name").eq(normalizedName))
+        .where(
+          Condition.attr<Secret>("name")
+            .eq(normalizedName)
+            .and(this.tenantScope(this.scopedTenantId(nameOrRef, options)))
+        )
         .execute(...ctxArgs);
       const duplicate = rows.some(
         (row: Secret) =>
