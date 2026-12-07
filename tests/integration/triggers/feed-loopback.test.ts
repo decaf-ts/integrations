@@ -66,23 +66,29 @@ afterAll(async () => {
 
 describe("RSS loopback fetch", () => {
   it("fetches and parses a feed served over loopback HTTP", async () => {
-    const feed = await new RssService().fetchFeed(`${baseUrl}/feed.xml`);
+    const feed = await new RssService(
+      {},
+      { allowPrivateHosts: true }
+    ).fetchFeed(`${baseUrl}/feed.xml`);
     expect(feed.title).toBe("Loopback feed");
     expect(feed.items.map((item) => item.title)).toEqual(["One", "Two"]);
   });
 
   it("maps a loopback 404 to a request failure", async () => {
     await expect(
-      new RssService().fetchFeed(`${baseUrl}/missing.xml`)
+      new RssService({}, { allowPrivateHosts: true }).fetchFeed(
+        `${baseUrl}/missing.xml`
+      )
     ).rejects.toThrow(/HTTP 404/);
   });
 });
 
 describe("iCalendar loopback fetch", () => {
   it("fetches and parses a calendar served over loopback HTTP", async () => {
-    const calendar = await new ICalService().fetchCalendar(
-      `${baseUrl}/calendar.ics`
-    );
+    const calendar = await new ICalService(
+      {},
+      { allowPrivateHosts: true }
+    ).fetchCalendar(`${baseUrl}/calendar.ics`);
     expect(calendar.events).toHaveLength(1);
     expect(calendar.events[0].summary).toBe("Loopback event");
     expect(calendar.events[0].start).toBe("2024-03-18T12:00:00.000Z");
@@ -90,7 +96,9 @@ describe("iCalendar loopback fetch", () => {
 
   it("maps a loopback 404 to a request failure", async () => {
     await expect(
-      new ICalService().fetchCalendar(`${baseUrl}/missing.ics`)
+      new ICalService({}, { allowPrivateHosts: true }).fetchCalendar(
+        `${baseUrl}/missing.ics`
+      )
     ).rejects.toThrow(/HTTP 404/);
   });
 });
