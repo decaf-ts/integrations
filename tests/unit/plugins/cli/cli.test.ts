@@ -114,7 +114,7 @@ describe("runCli writes", () => {
     const manifest = JSON.parse(
       readFileSync(join(cwd, "notes", "package.json"), "utf8")
     );
-    expect(manifest.decaf.harness.plugin.id).toBe("notes");
+    expect(manifest.decaf.plugin.id).toBe("notes");
     expect(manifest.description).toBe("Notes plugin");
   });
 
@@ -137,7 +137,7 @@ describe("runCli writes", () => {
     const manifest = JSON.parse(
       readFileSync(join(cwd, "notes", "package.json"), "utf8")
     );
-    expect(manifest.decaf.harness.plugin.id).toBe("custom-id");
+    expect(manifest.decaf.plugin.id).toBe("custom-id");
   });
 
   it("records the embedded fallback when run offline", async () => {

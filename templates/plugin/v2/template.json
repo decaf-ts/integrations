@@ -11,7 +11,7 @@
     },
     "pluginId": {
       "required": true,
-      "description": "Validated plugin id used in the decaf.harness.plugin manifest."
+      "description": "Validated plugin id used in the decaf.plugin manifest."
     },
     "description": {
       "required": true,

@@ -1,5 +1,6 @@
 import type {
   FlowStepContribution,
+  GeneratorContribution,
   LocaleNamespaceContribution,
   PageContribution,
   PanelContribution,
@@ -11,10 +12,10 @@ import type {
 import { orderContributions } from "./contributions";
 
 /**
- * @description Revisioned client contribution catalog.
- * @summary Mirrors the catalog the harness serves to clients on
- * `GET /plugins/ui-contributions`: one revision plus the contribution lists for
- * every client-plane kind. Revisions are monotonic; clients ignore a catalog
+ * @description Revisioned contribution catalog.
+ * @summary Mirrors the catalog a host serves to clients: one revision plus the
+ * contribution lists for every contribution kind, including build-time
+ * `generator` contributions. Revisions are monotonic; clients ignore a catalog
  * whose revision is not newer than the last one they applied.
  * @interface
  * @memberOf module:integrations.plugins.sdk.shared
@@ -32,6 +33,8 @@ export interface ContributionCatalog {
   theme: ThemeContribution[];
   /** Locale namespace contributions. */
   locales: LocaleNamespaceContribution[];
+  /** Build-time generator contributions. */
+  generators: GeneratorContribution[];
 }
 
 /**
@@ -49,6 +52,7 @@ export function emptyCatalog(catalogRevision = 0): ContributionCatalog {
     flow: [],
     theme: [],
     locales: [],
+    generators: [],
   };
 }
 
@@ -85,6 +89,9 @@ export function catalogFromContributions(
     locales: ordered.filter(
       (entry): entry is LocaleNamespaceContribution => entry.kind === "locale"
     ),
+    generators: ordered.filter(
+      (entry): entry is GeneratorContribution => entry.kind === "generator"
+    ),
   };
 }
 
@@ -94,6 +101,7 @@ const CATALOG_KEYS: Record<PluginContributionKind, keyof ContributionCatalog> = 
   flow: "flow",
   theme: "theme",
   locale: "locales",
+  generator: "generators",
 };
 
 /**
@@ -160,7 +168,8 @@ export function catalogSize(catalog: ContributionCatalog): number {
     catalog.pages.length +
     catalog.flow.length +
     catalog.theme.length +
-    catalog.locales.length
+    catalog.locales.length +
+    catalog.generators.length
   );
 }
 
@@ -180,5 +189,6 @@ export function catalogContributions(
     ...catalog.flow,
     ...catalog.theme,
     ...catalog.locales,
+    ...catalog.generators,
   ];
 }

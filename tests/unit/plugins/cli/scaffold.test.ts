@@ -100,7 +100,7 @@ describe("planScaffold with the local template source", () => {
     expect(plan.identity).toEqual({
       packageName: "@acme/super-widget",
       pluginId: "super-widget",
-      description: "A decaf harness plugin (super-widget).",
+      description: "A decaf plugin (super-widget).",
       className: "SuperWidget",
       variableName: "superWidget",
       fileBase: "super-widget",
@@ -134,7 +134,7 @@ describe("planScaffold with the local template source", () => {
     const raw = JSON.parse(plan.files["package.json"]);
     const manifest = parsePluginManifest(raw);
 
-    expect(raw.decaf.harness.plugin.id).toBe("notes");
+    expect(raw.decaf.plugin.id).toBe("notes");
     expect(manifest.id).toBe("notes");
     expect(manifest.apiVersion).toBe(2);
     expect(manifest.name).toBe("@decaf-ts/notes");
@@ -142,6 +142,34 @@ describe("planScaffold with the local template source", () => {
       expect.arrayContaining(["panels", "pages", "theme", "i18n", "models"])
     );
     expect(plan.manifest).toEqual(manifest);
+  });
+
+  it("emits the decaf.plugin manifest key and never a legacy harness key", async () => {
+    const plan = await planScaffold({
+      name: "@decaf-ts/notes",
+      source: localSource(),
+    });
+    const raw = JSON.parse(plan.files["package.json"]);
+
+    expect(raw.decaf.plugin.id).toBe("notes");
+    expect(raw.decaf.plugin.apiVersion).toBe(
+      plan.templateManifest.pluginApiVersion
+    );
+    expect(raw.decaf.plugin.capabilities).toEqual([
+      "panels",
+      "pages",
+      "theme",
+      "i18n",
+      "models",
+    ]);
+    expect(Object.prototype.hasOwnProperty.call(raw.decaf, "harness")).toBe(
+      false
+    );
+
+    const legacyHits = Object.entries(plan.files).filter(([, content]) =>
+      content.includes("decaf.harness.plugin")
+    );
+    expect(legacyHits).toEqual([]);
   });
 
   it("binds the integrations dependency to the template sdkRange", async () => {
@@ -187,11 +215,11 @@ describe("planScaffold with the local template source", () => {
     const id = plan.identity.pluginId;
     const css = plan.files[`theme/${id}.css`];
 
-    expect(css).toContain(`:root[data-harness-plugin-theme="${id}"]`);
+    expect(css).toContain(`:root[data-decaf-plugin-theme="${id}"]`);
     expect(css).toContain(`[data-plugin-id="${id}"]`);
 
     const hostBlock = new RegExp(
-      `:root\\[data-harness-plugin-theme="${id}"\\]\\s*\\{([^}]*)\\}`
+      `:root\\[data-decaf-plugin-theme="${id}"\\]\\s*\\{([^}]*)\\}`
     ).exec(css);
     expect(hostBlock).not.toBeNull();
     const hostTokens = customPropertyTokens(hostBlock![1]);

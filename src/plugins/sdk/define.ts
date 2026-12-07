@@ -117,7 +117,7 @@ export function definePlugin(options: DefinePluginOptions): PluginDefinition {
   const id = options.id ?? manifest?.id;
   if (!id) {
     throw new PluginError(
-      'definePlugin requires an "id" or a manifest with decaf.harness.plugin.id'
+      'definePlugin requires an "id" or a manifest with decaf.plugin.id'
     );
   }
   const apiVersion = options.apiVersion ?? manifest?.apiVersion;
@@ -190,7 +190,7 @@ export function defineBundle(options: DefineBundleOptions): PluginBundle {
   const name = options.name ?? manifest?.id;
   if (!name) {
     throw new PluginError(
-      'defineBundle requires a "name" or a manifest with decaf.harness.plugin.id'
+      'defineBundle requires a "name" or a manifest with decaf.plugin.id'
     );
   }
   const pluginId = manifest?.id ?? name;

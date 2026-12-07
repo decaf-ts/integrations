@@ -33,12 +33,10 @@ class BundlePanel {}
 const manifestObject = {
   name: "@acme/widgets",
   decaf: {
-    harness: {
-      plugin: {
-        apiVersion: 2,
-        id: "widgets",
-        capabilities: ["panels"],
-      },
+    plugin: {
+      apiVersion: 2,
+      id: "widgets",
+      capabilities: ["panels"],
     },
   },
 };

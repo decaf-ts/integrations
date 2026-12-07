@@ -11,6 +11,7 @@ import {
   collectContributions,
   collectContributionsOfKind,
   contributionKey,
+  createPanelModel,
   dedupeContributions,
   orderContributions,
   withPluginId,
@@ -31,6 +32,14 @@ class DuplicateFirst {}
 
 @panel({ id: "notes.duplicate", slot: "second", title: "second" })
 class DuplicateSecond {}
+
+@panel({
+  id: "notes.replacement",
+  slot: "sidebar",
+  replaces: "host.sidebar",
+  scope: { routes: ["/notes"], kinds: ["page"], tags: ["beta"] },
+})
+class ScopedReplacementPanel {}
 
 describe("collectContributions", () => {
   it("scans a decorated class constructor", () => {
@@ -90,6 +99,43 @@ describe("collectContributions", () => {
     const pages = collectContributionsOfKind([SidebarPanel, NotesPage], "page");
 
     expect(pages.map((entry) => entry.id)).toEqual(["/notes"]);
+  });
+});
+
+describe("panel replaces and scope", () => {
+  it("preserves replaces and scope through decorator collection", () => {
+    const [contribution] = collectContributions(ScopedReplacementPanel);
+
+    expect(contribution).toMatchObject({
+      kind: "panel",
+      id: "notes.replacement",
+      slot: "sidebar",
+      replaces: "host.sidebar",
+      scope: { routes: ["/notes"], kinds: ["page"], tags: ["beta"] },
+    });
+  });
+
+  it("passes replaces and scope through createPanelModel", () => {
+    const scope = {
+      routes: ["/notes"],
+      kinds: ["page"],
+      tags: ["beta"],
+    };
+    const model = createPanelModel({
+      id: "notes.replacement",
+      slot: "sidebar",
+      replaces: "host.sidebar",
+      scope,
+    });
+
+    expect(model).toMatchObject({
+      kind: "panel",
+      id: "notes.replacement",
+      slot: "sidebar",
+      replaces: "host.sidebar",
+      scope: { routes: ["/notes"], kinds: ["page"], tags: ["beta"] },
+    });
+    expect(model.scope).toEqual(scope);
   });
 });
 

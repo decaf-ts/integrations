@@ -22,12 +22,10 @@
   },
   "files": ["dist", "theme", "assets", "skills"],
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": {{pluginApiVersion}},
-        "id": "{{pluginId}}",
-        "capabilities": ["panels", "pages", "theme", "i18n", "models"]
-      }
+    "plugin": {
+      "apiVersion": {{pluginApiVersion}},
+      "id": "{{pluginId}}",
+      "capabilities": ["panels", "pages", "theme", "i18n", "models"]
     }
   },
   "scripts": {
@@ -37,7 +35,7 @@
     "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
     "lint": "eslint ."
   },
-  "keywords": ["decaf", "harness", "plugin", "{{pluginId}}"],
+  "keywords": ["decaf", "plugin", "{{pluginId}}"],
   "license": "MPL-2.0 OR AGPL-3.0",
   "engines": {
     "node": ">=20.0.0"

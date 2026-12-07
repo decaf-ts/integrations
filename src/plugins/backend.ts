@@ -1,8 +1,8 @@
 /**
- * @description Current version of the backend plugin harness API.
+ * @description Current version of the backend plugin API.
  * @summary Integer version negotiated between the host and a backend plugin.
  * Unlike the front-end constant of the same name, this one is owned by the
- * backend harness: only plugins whose `apiVersion` equals this value are
+ * backend host: only plugins whose `apiVersion` equals this value are
  * accepted by {@link isBackendPluginManifestEntry}.
  *
  * @constant
@@ -135,7 +135,7 @@ export type BackendPluginContributionKind =
 
 /**
  * @description Plugin section of a backend plugin's `package.json`.
- * @summary The inner `decaf.harness.plugin` object holding the negotiated
+ * @summary The inner `decaf.plugin` object holding the negotiated
  * `apiVersion`, the plugin `id`, optional declared `capabilities`, and optional
  * `dependsOn` ranges keyed by plugin id.
  *
@@ -155,8 +155,9 @@ export interface BackendPluginManifestEntry {
 
 /**
  * @description Shape of a backend plugin's manifest extension.
- * @summary Combines the package `name` with the `decaf.harness.plugin` entry the
- * host reads to discover and validate the plugin.
+ * @summary Combines the package `name` with the `decaf.plugin` entry the
+ * host reads to discover and validate the plugin. `decaf.plugin` is the single
+ * canonical key; the legacy harness-namespaced key is not supported.
  *
  * @interface
  * @memberOf module:integrations.plugins
@@ -166,11 +167,8 @@ export interface BackendPluginManifest {
   name: string;
   /** Decaf-specific manifest namespace. */
   decaf: {
-    /** Harness-specific manifest namespace. */
-    harness: {
-      /** Plugin declaration consumed by the host. */
-      plugin: BackendPluginManifestEntry;
-    };
+    /** Plugin declaration consumed by the host. */
+    plugin: BackendPluginManifestEntry;
   };
 }
 
@@ -499,7 +497,7 @@ export interface BackendPluginInstaller {
 /**
  * @description Host-facing API for discovering and managing backend plugins.
  * @summary Extends the installer surface with read operations: list installed
- * plugins and fetch one by id. Implementation is supplied by the harness host.
+ * plugins and fetch one by id. Implementation is supplied by the host.
  *
  * @interface
  * @memberOf module:integrations.plugins
@@ -586,7 +584,7 @@ export function isBackendPluginContribution(
 
 /**
  * @description Type guard for a backend plugin manifest entry.
- * @summary Validates the `decaf.harness.plugin` object: `apiVersion` must be an
+ * @summary Validates the `decaf.plugin` object: `apiVersion` must be an
  * integer equal to {@link BACKEND_PLUGIN_API_VERSION}, `id` must be a non-empty
  * string, and optional `capabilities` and `dependsOn` must have the expected
  * shape with known capability names and non-empty string ranges. Returns

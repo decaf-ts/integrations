@@ -1,6 +1,7 @@
 import {
   PLUGIN_API_VERSION,
   type FlowStepContribution,
+  type GeneratorContribution,
   type LocaleNamespaceContribution,
   type PageContribution,
   type PanelContribution,
@@ -22,7 +23,7 @@ import { contributionKey, dedupeContributions } from "../shared/contributions";
 
 /**
  * @description In-memory contribution registry for plugin tests.
- * @summary Implements the host registry contract without a real harness,
+ * @summary Implements the host registry contract without a real host,
  * recording every registration so tests can assert the catalog and verify that
  * disposers remove entries. Registering the same `kind` and `id` replaces the
  * prior entry, matching the host.
@@ -98,6 +99,15 @@ export class RecordingContributionRegistry implements PluginContributionRegistry
   registerLocaleNamespace(
     contribution: LocaleNamespaceContribution
   ): PluginDisposable {
+    return this.register(contribution);
+  }
+
+  /**
+   * @description Registers a build-time generator contribution.
+   * @param {GeneratorContribution} contribution Generator to record.
+   * @returns {PluginDisposable} Removes the generator when called.
+   */
+  registerGenerator(contribution: GeneratorContribution): PluginDisposable {
     return this.register(contribution);
   }
 
@@ -252,7 +262,7 @@ export interface MockPluginContextOptions<
 /**
  * @description Creates an isolated mock plugin context.
  * @summary Every call returns a fresh registry, bus, effect list, and service
- * map, so tests never share mutable harness state.
+ * map, so tests never share mutable host state.
  * @param {MockPluginContextOptions} [options] Context identity overrides.
  * @returns {MockPluginContext} A fresh mock context.
  * @function createMockPluginContext

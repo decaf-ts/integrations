@@ -6,4 +6,4 @@
  * @namespace plugins.sdk.backend
  * @memberOf module:integrations
  */
-export type * from "../harness";
+export type * from "../backend";

@@ -7,6 +7,11 @@
  */
 
 import * as sdk from "../../../../src/plugins/sdk";
+import type {
+  GeneratorModel,
+  PanelContribution,
+  PanelScope,
+} from "../../../../src/plugins/sdk";
 
 describe("plugins/sdk public exports", () => {
   it("exposes the definition and registration helpers", () => {
@@ -29,6 +34,7 @@ describe("plugins/sdk public exports", () => {
     expect(typeof sdk.createPageModel).toBe("function");
     expect(typeof sdk.createFlowModel).toBe("function");
     expect(typeof sdk.createLocaleModel).toBe("function");
+    expect(typeof sdk.createGeneratorModel).toBe("function");
   });
 
   it("exposes the catalog helpers", () => {
@@ -67,8 +73,34 @@ describe("plugins/sdk public exports", () => {
     expect(typeof sdk.flow).toBe("function");
     expect(typeof sdk.theme).toBe("function");
     expect(typeof sdk.locale).toBe("function");
+    expect(typeof sdk.generator).toBe("function");
     expect(typeof sdk.parsePluginManifest).toBe("function");
     expect(typeof sdk.collectPluginContributions).toBe("function");
+  });
+
+  it("re-exports the generator phases and panel targeting constants", () => {
+    expect([...sdk.GENERATOR_PHASES]).toEqual([
+      "before-parse",
+      "new-doclet",
+      "after-parse",
+    ]);
+  });
+
+  it("exposes GeneratorModel, PanelScope, and replaces through the SDK surface", () => {
+    const generatorModel: GeneratorModel = sdk.createGeneratorModel({
+      phase: "before-parse",
+    });
+    const scope: PanelScope = { routes: ["/notes"] };
+    const panelModel: PanelContribution = sdk.createPanelModel({
+      id: "notes.panel",
+      slot: "sidebar",
+      replaces: "host.sidebar",
+      scope,
+    });
+
+    expect(generatorModel.kind).toBe("generator");
+    expect(panelModel.replaces).toBe("host.sidebar");
+    expect(panelModel.scope).toBe(scope);
   });
 
   it("keeps the @theme decorator exported and producing a theme contribution", () => {

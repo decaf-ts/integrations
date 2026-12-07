@@ -1,5 +1,6 @@
 import type {
   FlowStepContribution,
+  GeneratorContribution,
   LocaleNamespaceContribution,
   PageContribution,
   PanelContribution,
@@ -9,6 +10,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type {
   FlowOptions,
+  GeneratorOptions,
   LocaleOptions,
   PageOptions,
   PanelOptions,
@@ -44,6 +46,16 @@ export type FlowModel = FlowStepContribution;
  * @memberOf module:integrations.plugins.sdk.shared
  */
 export type LocaleModel = LocaleNamespaceContribution;
+
+/**
+ * @description Shared model for a build-time generator contribution.
+ * @summary Typed alias of the standalone plugin API `GeneratorContribution`,
+ * kept under a plugin-authoring name so the SDK exposes every contribution
+ * model from one import.
+ * @typedef {Object} GeneratorModel
+ * @memberOf module:integrations.plugins.sdk.shared
+ */
+export type GeneratorModel = GeneratorContribution;
 
 /**
  * @description Shared model for any contribution kind.
@@ -110,4 +122,27 @@ export function createLocaleModel(
   options: LocaleOptions
 ): LocaleNamespaceContribution {
   return { ...options, kind: "locale", id: options.id ?? options.namespace };
+}
+
+/**
+ * @description Builds a build-time generator contribution model.
+ * @summary Convenience factory for code that constructs generator
+ * contributions imperatively; decorator-authored generators use `@generator`
+ * instead. The `handler` defaults to `"generator"` and the contribution id
+ * defaults to `${phase}:${handler}` when not supplied.
+ * @param {GeneratorOptions} options Generator fields.
+ * @returns {GeneratorContribution} A generator contribution.
+ * @function createGeneratorModel
+ * @memberOf module:integrations.plugins.sdk.shared
+ */
+export function createGeneratorModel(
+  options: GeneratorOptions
+): GeneratorContribution {
+  const handler = options.handler ?? "generator";
+  return {
+    ...options,
+    kind: "generator",
+    id: options.id ?? `${options.phase}:${handler}`,
+    handler,
+  };
 }

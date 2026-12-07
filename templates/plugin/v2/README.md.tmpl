@@ -2,7 +2,7 @@
 
 {{description}}
 
-This is a v2 decaf harness plugin package. The package layout is generated from
+This is a v2 decaf plugin package. The package layout is generated from
 the approved plugin standard:
 
 - `src/shared/` - decorated decaf models and pure types imported by both the
@@ -17,7 +17,7 @@ the approved plugin standard:
 
 ## Manifest
 
-`package.json` declares `decaf.harness.plugin` with `apiVersion: {{pluginApiVersion}}`
+`package.json` declares `decaf.plugin` with `apiVersion: {{pluginApiVersion}}`
 and id `{{pluginId}}`. The host validates the manifest before activation and
 fails closed on unknown capabilities, duplicate ids, or bad dependencies.
 
@@ -38,7 +38,7 @@ convenience over the decorator metadata, not a competing definition path.
 The theme is data plus CSS. `src/backend/index.ts` registers the stylesheet
 contribution, and `theme/{{fileBase}}.css` overrides only the allowlisted host
 token families (`--dsw-alias-*`, `--dsh-*`) while the theme is active under
-`:root[data-harness-plugin-theme="{{pluginId}}"]`. Plugin-owned DOM is styled
+`:root[data-decaf-plugin-theme="{{pluginId}}"]`. Plugin-owned DOM is styled
 under `[data-plugin-id="{{pluginId}}"]`, and plugin-private tokens use the
 `--ds-plugin-{{pluginId}}-*` prefix.
 
@@ -47,5 +47,5 @@ under `[data-plugin-id="{{pluginId}}"]`, and plugin-private tokens use the
     npm pack
     npm publish
 
-Install through the harness `harness_plugins` tool, then enable the plugin and
-refresh the contribution catalog.
+Install through the host plugin installer, then enable the plugin and refresh
+the contribution catalog.

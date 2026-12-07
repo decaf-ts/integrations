@@ -183,7 +183,7 @@ export async function planScaffold(
     ? validatePluginId(options.id)
     : derivePluginId(packageName);
   const description =
-    options.description ?? `A decaf harness plugin (${pluginId}).`;
+    options.description ?? `A decaf plugin (${pluginId}).`;
   const identity: ScaffoldIdentity = {
     packageName,
     pluginId,

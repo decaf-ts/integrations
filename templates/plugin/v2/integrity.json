@@ -2,7 +2,7 @@
   "algorithm": "sha256",
   "note": "Tree digest of integrations/templates/plugin/v2, excluding this manifest. Regenerate whenever the template tree changes.",
   "templates": {
-    "embedded:v2": "63684fea4581df57ccd18dc93af0c743b7508f226d660c689b141e493e183f72",
+    "embedded:v2": "8383cb23610a832cb191bae197a9d03521ed49c0734673d2b7ab48f6e58a56bf",
     "decaf-ts/decaf-plugin-templates@v2.0.0": "63684fea4581df57ccd18dc93af0c743b7508f226d660c689b141e493e183f72"
   }
 }

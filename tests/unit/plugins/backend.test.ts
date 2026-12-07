@@ -1,8 +1,8 @@
 /**
- * @module integrations/tests/unit/plugins/harness.test
+ * @module integrations/tests/unit/plugins/backend.test
  * @summary Guard coverage for the backend plugin contract guards
  * (`isBackendPluginContribution`, `isBackendPluginManifestEntry`) and the
- * version/state constants that the harness pins. This is the optional
+ * version/state constants that the backend host pins. This is the optional
  * backend-side counterpart to the ui-decorators plugin unit tests.
  */
 
@@ -13,7 +13,7 @@ import {
   BACKEND_PLUGIN_TRUST_MODEL,
   isBackendPluginContribution,
   isBackendPluginManifestEntry,
-} from "../../../src/plugins/harness";
+} from "../../../src/plugins/backend";
 
 describe("backend plugin contract constants", () => {
   it("pins the api version and trust model", () => {
