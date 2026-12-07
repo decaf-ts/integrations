@@ -13,7 +13,7 @@ import {
   clampTimeout,
   deadline,
   timeoutOf,
-} from "../../../src/utils/timeout";
+} from "../../../src/timeout";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);

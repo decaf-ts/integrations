@@ -4,7 +4,7 @@
  * @description Exposes the package utilities and build-time version metadata for `@decaf-ts/integrations`.
  */
 export * from "./utils";
-export * from "./utils/timeout";
+export * from "./timeout";
 export * from "./namespaces";
 export * from "./feature-flags";
 export * from "./process";
