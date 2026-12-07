@@ -7,8 +7,11 @@ export interface CalendarReminderOptions {
    * "0 9 * * *"       Every day at 09:00
    * "0 9,21 * * *"    Every day at 09:00 and 21:00
    * "0 9 * * 1-5"     Weekdays at 09:00
+   *
+   * Pass several expressions when one cannot express the schedule
+   * (e.g. intakes at different minutes of the hour).
    */
-  cron: string;
+  cron: string | string[];
 
   title: string;
   description?: string;

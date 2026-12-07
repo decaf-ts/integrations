@@ -41,80 +41,96 @@ export class CalendarService extends Service {
     const alarmMinutesBefore = options.alarmMinutesBefore ?? 10;
     const uid = options.uid ?? this.createUid();
 
-    const recurrence = this.createRecurrence(options, start, timezone, ctx);
+    const events = [options.cron]
+      .flat()
+      .flatMap((cron) =>
+        this.createRecurrences(cron, options, start, timezone, ctx)
+      );
 
-    const firstOccurrence =
-      recurrence.rdates?.[0] ??
-      this.getFirstOccurrence(options.cron, start, timezone);
+    if (!events.length) {
+      throw new ValidationError(
+        "The cron expression produced no occurrences in the requested range."
+      );
+    }
 
-    const end = new Date(firstOccurrence.getTime() + durationMinutes * 60_000);
-
+    const stamp = this.formatUtcDate(new Date());
+    const tzid = this.escapeParameter(timezone);
     const lines: string[] = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
       "CALSCALE:GREGORIAN",
       "PRODID:-//PTP//Calendar Service//EN",
       "METHOD:PUBLISH",
-      "BEGIN:VEVENT",
-      `UID:${this.escapeProperty(uid)}`,
-      `DTSTAMP:${this.formatUtcDate(new Date())}`,
-      `DTSTART;TZID=${this.escapeParameter(timezone)}:${this.formatLocalDate(
-        firstOccurrence,
-        timezone
-      )}`,
-      `DTEND;TZID=${this.escapeParameter(timezone)}:${this.formatLocalDate(
-        end,
-        timezone
-      )}`,
-      `SUMMARY:${this.escapeText(options.title)}`,
+      ...this.createTimezone(
+        timezone,
+        start,
+        options.until ??
+          new Date(start.getTime() + 2 * 365 * 24 * 60 * 60_000)
+      ),
     ];
 
-    if (options.description) {
-      lines.push(`DESCRIPTION:${this.escapeText(options.description)}`);
-    }
-
-    if (options.location) {
-      lines.push(`LOCATION:${this.escapeText(options.location)}`);
-    }
-
-    if (recurrence.rrule) {
-      lines.push(`RRULE:${recurrence.rrule}`);
-    }
-
-    if (recurrence.rdates && recurrence.rdates.length > 1) {
-      // DTSTART already represents the first occurrence.
-      const remaining = recurrence.rdates.slice(1);
-
-      lines.push(...this.createFoldedRDateLines(remaining, timezone));
-    }
-
-    if (options.organizerEmail) {
-      lines.push(
-        `ORGANIZER:mailto:${this.escapeProperty(options.organizerEmail)}`
+    events.forEach((recurrence, index) => {
+      const end = new Date(
+        recurrence.first.getTime() + durationMinutes * 60_000
       );
-    }
 
-    if (options.attendeeEmail) {
       lines.push(
-        [
-          "ATTENDEE",
-          "CUTYPE=INDIVIDUAL",
-          "ROLE=REQ-PARTICIPANT",
-          "PARTSTAT=NEEDS-ACTION",
-          "RSVP=TRUE",
-        ].join(";") + `:mailto:${this.escapeProperty(options.attendeeEmail)}`
+        "BEGIN:VEVENT",
+        `UID:${this.escapeProperty(events.length > 1 ? `${index}-${uid}` : uid)}`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=${tzid}:${this.formatLocalDate(recurrence.first, timezone)}`,
+        `DTEND;TZID=${tzid}:${this.formatLocalDate(end, timezone)}`,
+        `SUMMARY:${this.escapeText(options.title)}`
       );
-    }
 
-    lines.push(
-      "BEGIN:VALARM",
-      "ACTION:DISPLAY",
-      `TRIGGER:-PT${alarmMinutesBefore}M`,
-      `DESCRIPTION:${this.escapeText(options.title)}`,
-      "END:VALARM",
-      "END:VEVENT",
-      "END:VCALENDAR"
-    );
+      if (options.description) {
+        lines.push(`DESCRIPTION:${this.escapeText(options.description)}`);
+      }
+
+      if (options.location) {
+        lines.push(`LOCATION:${this.escapeText(options.location)}`);
+      }
+
+      if (recurrence.rrule) {
+        lines.push(`RRULE:${recurrence.rrule}`);
+      }
+
+      if (recurrence.rdates && recurrence.rdates.length > 1) {
+        // DTSTART already represents the first occurrence.
+        const remaining = recurrence.rdates.slice(1);
+
+        lines.push(...this.createFoldedRDateLines(remaining, timezone));
+      }
+
+      if (options.organizerEmail) {
+        lines.push(
+          `ORGANIZER:mailto:${this.escapeProperty(options.organizerEmail)}`
+        );
+      }
+
+      if (options.attendeeEmail) {
+        lines.push(
+          [
+            "ATTENDEE",
+            "CUTYPE=INDIVIDUAL",
+            "ROLE=REQ-PARTICIPANT",
+            "PARTSTAT=NEEDS-ACTION",
+            "RSVP=TRUE",
+          ].join(";") + `:mailto:${this.escapeProperty(options.attendeeEmail)}`
+        );
+      }
+
+      lines.push(
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        `TRIGGER:-PT${alarmMinutesBefore}M`,
+        `DESCRIPTION:${this.escapeText(options.title)}`,
+        "END:VALARM",
+        "END:VEVENT"
+      );
+    });
+
+    lines.push("END:VCALENDAR");
 
     const content = this.foldLines(lines).join("\r\n") + "\r\n";
     const filename = this.createFilename(options.title);
@@ -143,32 +159,130 @@ export class CalendarService extends Service {
     await this.writer.write(file, ctx);
   }
 
-  private createRecurrence(
+  /**
+   * One recurrence per VEVENT: every time of day gets its own event, so the
+   * time is carried by DTSTART instead of BYHOUR/BYMINUTE rule parts.
+   */
+  private createRecurrences(
+    cron: string,
     options: CalendarReminderOptions,
     start: Date,
     timezone: string,
     ctx: Context<any>
-  ): RecurrenceResult {
-    const parsed = this.parseSimpleCron(options.cron, ctx);
+  ): (RecurrenceResult & { first: Date })[] {
+    const parsed = this.parseSimpleCron(cron, ctx);
     const until = options.until ? this.formatUtcDate(options.until) : undefined;
+    const rrule = parsed
+      ? this.convertSimpleCronToRRule(parsed, until)
+      : undefined;
 
-    if (parsed) {
-      const rrule = this.convertSimpleCronToRRule(parsed, until);
+    if (parsed && rrule) {
+      const [, , ...dayFields] = cron.trim().split(/\s+/);
 
-      if (rrule) {
-        return { rrule };
-      }
+      return parsed.hour
+        .flatMap((hour) =>
+          parsed.minute.map((minute) =>
+            this.getFirstOccurrence(
+              [minute, hour, ...dayFields].join(" "),
+              start,
+              timezone
+            )
+          )
+        )
+        .filter((first) => !options.until || first <= options.until)
+        .map((first) => ({ rrule, first }));
     }
 
-    return {
-      rdates: this.expandCronDates(
-        options.cron,
-        start,
-        timezone,
-        options.maxOccurrences ?? 365,
-        options.until
-      ),
+    const rdates = this.expandCronDates(
+      cron,
+      start,
+      timezone,
+      options.maxOccurrences ?? 365,
+      options.until
+    );
+
+    return [{ rdates, first: rdates[0] }];
+  }
+
+  /**
+   * RFC 5545 requires a VTIMEZONE for every referenced TZID. Observances are
+   * listed explicitly for each offset transition inside the reminder range.
+   */
+  private createTimezone(timezone: string, from: Date, to: Date): string[] {
+    const offset = (time: number): number => {
+      const v = this.formatLocalDate(new Date(time), timezone);
+      const local = Date.UTC(
+        +v.slice(0, 4),
+        +v.slice(4, 6) - 1,
+        +v.slice(6, 8),
+        +v.slice(9, 11),
+        +v.slice(11, 13),
+        +v.slice(13, 15)
+      );
+
+      return Math.round((local - time) / 60_000);
     };
+    const format = (minutes: number): string => {
+      const abs = Math.abs(minutes);
+      const pad = (n: number) => String(n).padStart(2, "0");
+
+      return `${minutes < 0 ? "-" : "+"}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
+    };
+    const observance = (
+      name: string,
+      onset: string,
+      before: number,
+      after: number
+    ) => [
+      `BEGIN:${name}`,
+      `DTSTART:${onset}`,
+      `TZOFFSETFROM:${format(before)}`,
+      `TZOFFSETTO:${format(after)}`,
+      `END:${name}`,
+    ];
+
+    const day = 24 * 60 * 60_000;
+    let time = Math.floor(from.getTime() / day - 1) * day;
+    let current = offset(time);
+    const lines = [
+      "BEGIN:VTIMEZONE",
+      `TZID:${this.escapeParameter(timezone)}`,
+      ...observance("STANDARD", "19700101T000000", current, current),
+    ];
+
+    for (; time <= to.getTime(); time += day) {
+      const next = offset(time + day);
+
+      if (next === current) continue;
+
+      let low = time;
+      let high = time + day;
+
+      while (high - low > 60_000) {
+        const middle = low + Math.floor((high - low) / 120_000) * 60_000;
+
+        if (offset(middle) === current) low = middle;
+        else high = middle;
+      }
+
+      // onset is expressed in the local time in force before the transition
+      const onset = new Date(high + current * 60_000)
+        .toISOString()
+        .replace(/[-:]/g, "")
+        .slice(0, 15);
+
+      lines.push(
+        ...observance(
+          next > current ? "DAYLIGHT" : "STANDARD",
+          onset,
+          current,
+          next
+        )
+      );
+      current = next;
+    }
+
+    return [...lines, "END:VTIMEZONE"];
   }
 
   /**
@@ -182,18 +296,13 @@ export class CalendarService extends Service {
   ): string | undefined {
     const suffix = until ? `;UNTIL=${until}` : "";
 
-    const minutes = cron.minute.join(",");
-    const hours = cron.hour.join(",");
-
-    const timeParts = `BYHOUR=${hours};BYMINUTE=${minutes};BYSECOND=0`;
-
     const everyDay =
       cron.dayOfMonth === null &&
       cron.month === null &&
       cron.dayOfWeek === null;
 
     if (everyDay) {
-      return `FREQ=DAILY;${timeParts}${suffix}`;
+      return `FREQ=DAILY${suffix}`;
     }
 
     const weekly =
@@ -206,7 +315,7 @@ export class CalendarService extends Service {
         .dayOfWeek!.map((day) => this.weekdayToIcs(day))
         .join(",");
 
-      return `FREQ=WEEKLY;BYDAY=${weekdays};${timeParts}${suffix}`;
+      return `FREQ=WEEKLY;BYDAY=${weekdays}${suffix}`;
     }
 
     const monthly =
@@ -216,8 +325,7 @@ export class CalendarService extends Service {
 
     if (monthly) {
       return (
-        `FREQ=MONTHLY;BYMONTHDAY=${cron.dayOfMonth!.join(",")};` +
-        `${timeParts}${suffix}`
+        `FREQ=MONTHLY;BYMONTHDAY=${cron.dayOfMonth!.join(",")}${suffix}`
       );
     }
 
@@ -229,8 +337,7 @@ export class CalendarService extends Service {
     if (yearly) {
       return (
         `FREQ=YEARLY;BYMONTH=${cron.month!.join(",")};` +
-        `BYMONTHDAY=${cron.dayOfMonth!.join(",")};` +
-        `${timeParts}${suffix}`
+        `BYMONTHDAY=${cron.dayOfMonth!.join(",")}${suffix}`
       );
     }
 
@@ -339,7 +446,7 @@ export class CalendarService extends Service {
     until?: Date
   ): Date[] {
     const interval = CronExpressionParser.parse(cron, {
-      currentDate: start,
+      currentDate: new Date(start.getTime() - 1000),
       tz: timezone,
     });
 
@@ -370,7 +477,7 @@ export class CalendarService extends Service {
     timezone: string
   ): Date {
     const interval = CronExpressionParser.parse(cron, {
-      currentDate: start,
+      currentDate: new Date(start.getTime() - 1000),
       tz: timezone,
     });
 
@@ -529,7 +636,9 @@ export class CalendarService extends Service {
   }
 
   private validateOptions(options: CalendarReminderOptions): void {
-    if (!options.cron?.trim()) {
+    const crons = [options.cron].flat();
+
+    if (!crons.length || crons.some((cron) => !cron?.trim())) {
       throw new ValidationError("A cron expression is required.");
     }
 
