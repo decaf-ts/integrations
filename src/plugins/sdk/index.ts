@@ -12,5 +12,6 @@ export * from "@decaf-ts/ui-decorators/plugin";
 export { defineBundle, definePlugin, registerContributions } from "./define";
 export type { DefineBundleOptions, DefinePluginOptions } from "./define";
 export * from "./shared/index";
+export * from "./kinds/index";
 export * from "./testing/index";
 export type * from "./backend";

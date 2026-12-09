@@ -1,7 +1,9 @@
 import type {
+  AnyPluginContribution,
   FlowStepContribution,
   GeneratorContribution,
   LocaleNamespaceContribution,
+  OpenContribution,
   PageContribution,
   PanelContribution,
   PluginContribution,
@@ -35,6 +37,8 @@ export interface ContributionCatalog {
   locales: LocaleNamespaceContribution[];
   /** Build-time generator contributions. */
   generators: GeneratorContribution[];
+  /** Open contributions keyed by their (downstream-registered) kind. */
+  byKind: Record<string, OpenContribution[]>;
 }
 
 /**
@@ -53,6 +57,7 @@ export function emptyCatalog(catalogRevision = 0): ContributionCatalog {
     theme: [],
     locales: [],
     generators: [],
+    byKind: {},
   };
 }
 
@@ -61,37 +66,47 @@ export function emptyCatalog(catalogRevision = 0): ContributionCatalog {
  * @summary Groups contributions by kind and sorts each group with
  * {@link orderContributions}, so catalogs are deterministic for assertions and
  * client reconciliation.
- * @param {PluginContribution[]} contributions Contributions to group.
+ * @param {AnyPluginContribution[]} contributions Contributions to group.
  * @param {number} [catalogRevision=1] Catalog revision.
  * @returns {ContributionCatalog} A grouped, ordered catalog.
  * @function catalogFromContributions
  * @memberOf module:integrations.plugins.sdk.shared
  */
 export function catalogFromContributions(
-  contributions: PluginContribution[],
+  contributions: AnyPluginContribution[],
   catalogRevision = 1
 ): ContributionCatalog {
   const ordered = orderContributions(contributions);
+  const base = ordered.filter(
+    (entry): entry is PluginContribution => entry.kind in CATALOG_KEYS
+  );
+  const byKind: Record<string, OpenContribution[]> = {};
+  for (const entry of ordered) {
+    if (entry.kind in CATALOG_KEYS) continue;
+    const bucket = (byKind[entry.kind] ??= []);
+    bucket.push(entry as OpenContribution);
+  }
   return {
     catalogRevision,
-    panels: ordered.filter(
+    panels: base.filter(
       (entry): entry is PanelContribution => entry.kind === "panel"
     ),
-    pages: ordered.filter(
+    pages: base.filter(
       (entry): entry is PageContribution => entry.kind === "page"
     ),
-    flow: ordered.filter(
+    flow: base.filter(
       (entry): entry is FlowStepContribution => entry.kind === "flow"
     ),
-    theme: ordered.filter(
+    theme: base.filter(
       (entry): entry is ThemeContribution => entry.kind === "theme"
     ),
-    locales: ordered.filter(
+    locales: base.filter(
       (entry): entry is LocaleNamespaceContribution => entry.kind === "locale"
     ),
-    generators: ordered.filter(
+    generators: base.filter(
       (entry): entry is GeneratorContribution => entry.kind === "generator"
     ),
+    byKind,
   };
 }
 
@@ -121,6 +136,60 @@ export function contributionsOfKind<K extends PluginContributionKind>(
 }
 
 /**
+ * @description Narrows a kind string to one of the six base UI kinds.
+ * @summary Base kinds are the ones the host catalog groups into typed arrays;
+ * every other string is treated as an open, downstream-registered kind.
+ * @param {string} kind Kind to test.
+ * @returns {boolean} `true` when `kind` is a base contribution kind.
+ * @function isBaseContributionKind
+ * @memberOf module:integrations.plugins.sdk.shared
+ */
+export function isBaseContributionKind(
+  kind: string
+): kind is PluginContributionKind {
+  return Object.prototype.hasOwnProperty.call(CATALOG_KEYS, kind);
+}
+
+/**
+ * @description Lists the catalog entries for a base or open kind.
+ * @summary Base kinds resolve to their typed array; open kinds read from
+ * {@link ContributionCatalog.byKind}. Unknown kinds yield an empty array.
+ * @param {ContributionCatalog} catalog Catalog to read.
+ * @param {string} kind Contribution kind, base or open.
+ * @returns {OpenContribution[]} Contributions of that kind, or `[]`.
+ * @function openContributionsOfKind
+ * @memberOf module:integrations.plugins.sdk.shared
+ */
+export function openContributionsOfKind(
+  catalog: ContributionCatalog,
+  kind: string
+): OpenContribution[] {
+  if (isBaseContributionKind(kind)) {
+    return catalog[CATALOG_KEYS[kind]] as unknown as OpenContribution[];
+  }
+  return catalog.byKind[kind] ?? [];
+}
+
+/**
+ * @description Looks up one base or open contribution by kind and id.
+ * @param {ContributionCatalog} catalog Catalog to search.
+ * @param {string} kind Contribution kind, base or open.
+ * @param {string} id Contribution id.
+ * @returns {OpenContribution | undefined} The contribution if present.
+ * @function findOpenContribution
+ * @memberOf module:integrations.plugins.sdk.shared
+ */
+export function findOpenContribution(
+  catalog: ContributionCatalog,
+  kind: string,
+  id: string
+): OpenContribution | undefined {
+  return openContributionsOfKind(catalog, kind).find(
+    (entry) => entry.id === id
+  );
+}
+
+/**
  * @description Looks up one contribution by kind and id.
  * @template K Contribution kind.
  * @param {ContributionCatalog} catalog Catalog to search.
@@ -141,7 +210,7 @@ export function findContribution<K extends PluginContributionKind>(
 /**
  * @description Reports whether a catalog contains a contribution.
  * @param {ContributionCatalog} catalog Catalog to search.
- * @param {PluginContributionKind} kind Contribution kind.
+ * @param {string} kind Contribution kind, base or open.
  * @param {string} id Contribution id.
  * @returns {boolean} `true` when present.
  * @function hasContribution
@@ -149,10 +218,10 @@ export function findContribution<K extends PluginContributionKind>(
  */
 export function hasContribution(
   catalog: ContributionCatalog,
-  kind: PluginContributionKind,
+  kind: string,
   id: string
 ): boolean {
-  return Boolean(findContribution(catalog, kind, id));
+  return Boolean(findOpenContribution(catalog, kind, id));
 }
 
 /**
@@ -163,26 +232,31 @@ export function hasContribution(
  * @memberOf module:integrations.plugins.sdk.shared
  */
 export function catalogSize(catalog: ContributionCatalog): number {
+  const open = Object.values(catalog.byKind ?? {}).reduce(
+    (total, list) => total + list.length,
+    0
+  );
   return (
     catalog.panels.length +
     catalog.pages.length +
     catalog.flow.length +
     catalog.theme.length +
     catalog.locales.length +
-    catalog.generators.length
+    catalog.generators.length +
+    open
   );
 }
 
 /**
  * @description Flattens a catalog back into a contribution list.
  * @param {ContributionCatalog} catalog Catalog to flatten.
- * @returns {PluginContribution[]} All catalog contributions.
+ * @returns {AnyPluginContribution[]} All catalog contributions.
  * @function catalogContributions
  * @memberOf module:integrations.plugins.sdk.shared
  */
 export function catalogContributions(
   catalog: ContributionCatalog
-): PluginContribution[] {
+): AnyPluginContribution[] {
   return [
     ...catalog.panels,
     ...catalog.pages,
@@ -190,5 +264,6 @@ export function catalogContributions(
     ...catalog.theme,
     ...catalog.locales,
     ...catalog.generators,
+    ...Object.values(catalog.byKind ?? {}).flat(),
   ];
 }

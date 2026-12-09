@@ -23,12 +23,15 @@ export type ContributionSource =
  * @description Stable identity of a contribution for de-duplication.
  * @summary Contributions are identified by the combination of their `kind` and
  * `id`, matching the host registry replace-on-conflict rule.
- * @param {PluginContribution} contribution Contribution to key.
+ * @param {{kind: string; id: string}} contribution Contribution to key.
  * @returns {string} `${kind}:${id}`.
  * @function contributionKey
  * @memberOf module:integrations.plugins.sdk.shared
  */
-export function contributionKey(contribution: PluginContribution): string {
+export function contributionKey(contribution: {
+  kind: string;
+  id: string;
+}): string {
   return `${contribution.kind}:${contribution.id}`;
 }
 
@@ -36,15 +39,16 @@ export function contributionKey(contribution: PluginContribution): string {
  * @description Removes duplicate contributions, keeping the last one seen.
  * @summary A later definition with the same `kind` and `id` replaces an earlier
  * one, mirroring how the host registry overwrites entries.
- * @param {PluginContribution[]} contributions Contributions to de-duplicate.
- * @returns {PluginContribution[]} De-duplicated contributions in first-seen order.
+ * @template T Contribution type carrying `kind` and `id`.
+ * @param {T[]} contributions Contributions to de-duplicate.
+ * @returns {T[]} De-duplicated contributions in first-seen order.
  * @function dedupeContributions
  * @memberOf module:integrations.plugins.sdk.shared
  */
-export function dedupeContributions(
-  contributions: PluginContribution[]
-): PluginContribution[] {
-  const byKey = new Map<string, PluginContribution>();
+export function dedupeContributions<
+  T extends { kind: string; id: string }
+>(contributions: T[]): T[] {
+  const byKey = new Map<string, T>();
   for (const contribution of contributions) {
     byKey.set(contributionKey(contribution), contribution);
   }
@@ -117,16 +121,17 @@ export function collectContributionsOfKind<K extends PluginContributionKind>(
  * @summary The host already knows the plugin being registered, but contribution
  * records are useful in catalogs and test assertions only when they carry the
  * plugin identity.
- * @param {PluginContribution[]} contributions Contributions to annotate.
+ * @template T Contribution type carrying an optional `pluginId`.
+ * @param {T[]} contributions Contributions to annotate.
  * @param {string} pluginId Owner plugin id.
- * @returns {PluginContribution[]} New contribution records carrying `pluginId`.
+ * @returns {T[]} New contribution records carrying `pluginId`.
  * @function withPluginId
  * @memberOf module:integrations.plugins.sdk.shared
  */
-export function withPluginId(
-  contributions: PluginContribution[],
+export function withPluginId<T extends { pluginId?: string }>(
+  contributions: T[],
   pluginId: string
-): PluginContribution[] {
+): T[] {
   return contributions.map((contribution) =>
     contribution.pluginId
       ? contribution
@@ -138,14 +143,15 @@ export function withPluginId(
  * @description Returns contributions in deterministic host order.
  * @summary Sorts by `order` (lower first, omitted last) and then by `id`, which
  * matches how panels and flow steps resolve within a slot or phase.
- * @param {PluginContribution[]} contributions Contributions to order.
- * @returns {PluginContribution[]} A new ordered array.
+ * @template T Contribution type carrying `id` and an optional `order`.
+ * @param {T[]} contributions Contributions to order.
+ * @returns {T[]} A new ordered array.
  * @function orderContributions
  * @memberOf module:integrations.plugins.sdk.shared
  */
-export function orderContributions(
-  contributions: PluginContribution[]
-): PluginContribution[] {
+export function orderContributions<T extends { id: string; order?: number }>(
+  contributions: T[]
+): T[] {
   return [...contributions].sort((left, right) => {
     const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
     const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
