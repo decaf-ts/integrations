@@ -2,8 +2,9 @@
  * @module integrations/io/jira/service
  * @summary Jira REST API integration service for issues, comments, and workflows.
  * @description Exposes Jira issue operations (create, read, update, delete,
- * comment, transition, and JQL search) through the Jira REST `api/2` surface as
- * an undecorated client-based service built on {@link HttpApiService}.
+ * comment, and transition) on the Jira REST `api/2` surface, and JQL search on
+ * the `api/3` `/search/jql` endpoint, as an undecorated client-based service
+ * built on {@link HttpApiService}.
  * Configuration comes from an explicit `JiraServiceConfig` or the `io.jira`
  * environment slice. When both `username` and `token` are configured the
  * service sends HTTP Basic authentication (API token as the password);
@@ -126,8 +127,9 @@ export interface JiraTransitionInput {
 
 /**
  * @description Input for a Jira JQL search
- * @summary Carries the `jql` query, an optional result cap (default `50`), and
- * an optional list of `fields` to project.
+ * @summary Carries the `jql` query, an optional result cap (default `50`), an
+ * optional list of `fields` to project, and an optional `nextPageToken` for
+ * paging through the `api/3` `/search/jql` endpoint.
  * @category IO
  * @memberOf module:integrations/io/jira/service
  */
@@ -144,10 +146,19 @@ export interface JiraSearchInput {
    * @description Field names to include in the results
    */
   fields?: string[];
+  /**
+   * @description Opaque continuation token for the next result page
+   * @summary Pass the `nextPageToken` returned by a previous
+   * {@link JiraService.search} call to fetch the following page.
+   */
+  nextPageToken?: string;
 }
 
 /** Default issue type written when a create does not specify one (`"Task"`). */
 const DEFAULT_ISSUE_TYPE = "Task";
+
+/** Default JQL search page size (`50`). */
+const DEFAULT_SEARCH_LIMIT = 50;
 
 /**
  * @description Jira REST API integration service
@@ -456,10 +467,15 @@ export class JiraService extends HttpApiService<JiraServiceConfig> {
 
   /**
    * @description Searches Jira issues with JQL
-   * @summary `POST`s the JQL query to `/rest/api/2/search` with a result cap
-   * (default `50`) and optional field projection.
-   * @param {JiraSearchInput} input - The JQL query and search options.
-   * @returns {Promise<unknown>} The search result payload.
+   * @summary `POST`s the JQL query to the `api/3` `/rest/api/3/search/jql`
+   * endpoint with a result cap (default `50`), optional field projection, and
+   * an optional paging token. The v3 response is normalized for legacy
+   * callers: the result carries `issues` plus `startAt: 0`, the requested
+   * `maxResults`, and `total: issues.length`, while `nextPageToken` and
+   * `isLast` from the server response are passed through unchanged. Pass the
+   * returned `nextPageToken` back in to fetch the next page.
+   * @param {JiraSearchInput} input - The JQL query, pagination token, and search options.
+   * @returns {Promise<unknown>} The normalized search result: `issues` plus `startAt`, `maxResults`, `total`, and any `nextPageToken`/`isLast` from the v3 response.
    * @throws {InternalError} When credentials are missing or the JQL query is empty.
    * @throws {BadRequestError} When the JQL query is invalid.
    * @example
@@ -476,13 +492,26 @@ export class JiraService extends HttpApiService<JiraServiceConfig> {
     if (!input.jql) {
       throw new InternalError("Jira search requires a JQL query");
     }
+    const maxResults = input.maxResults ?? DEFAULT_SEARCH_LIMIT;
     try {
-      const response = await this.client.post("/rest/api/2/search", {
+      const response = await this.client.post("/rest/api/3/search/jql", {
         jql: input.jql,
-        maxResults: input.maxResults ?? 50,
+        maxResults,
         ...(input.fields ? { fields: input.fields } : {}),
+        ...(input.nextPageToken ? { nextPageToken: input.nextPageToken } : {}),
       });
-      return response.data;
+      const data =
+        response.data && typeof response.data === "object"
+          ? (response.data as Record<string, unknown>)
+          : {};
+      const issues = Array.isArray(data.issues) ? data.issues : [];
+      return {
+        ...data,
+        issues,
+        startAt: 0,
+        maxResults,
+        total: issues.length,
+      };
     } catch (error) {
       throw httpError("Jira", "search issues", error);
     }

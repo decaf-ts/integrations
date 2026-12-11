@@ -84,10 +84,13 @@ The graph node families added in SAA-1027 stage 3b construct these service class
 | `comms/email` | `EmailService` | `COMMS_EMAIL_*` (provider, host, port, secure, username, password, from, token, graph base URL) | SMTP send, Graph send/list inbox, IMAP list (optional `imapflow`) |
 | `devops/github` | `GithubService` | `DEVOPS_GITHUB_*` (token, base URL, owner, repo) | repository, issues, comments, pull requests |
 | `devops/gitlab` | `GitlabService` | `DEVOPS_GITLAB_*` (token, base URL, project ID) | project, issues, comments, merge requests |
+| `io/jira` | `JiraService` | `IO_JIRA_*` (token, optional Basic-auth username, base URL) | issue CRUD, comments, transitions (`api/2`), JQL search (`POST /rest/api/3/search/jql`) |
 | `io/google-sheets` | `GoogleSheetsService` | `IO_GOOGLE_SHEETS_*` (token/api key, base URL) | get/update/append/clear values, create spreadsheet |
 | `io/airtable` | `AirtableService` | `IO_AIRTABLE_*` (token, base URL, base ID) | list/get/create/update/delete records |
 | `io/graphql` | `GraphqlService` | `IO_GRAPHQL_*` (endpoint, token) | query/mutation request |
 | `io/spreadsheet` | `SpreadsheetService` | none (local) | parse/serialize CSV, TSV, and JSON |
+
+`JiraService.search` sends JQL to the Jira v3 `POST /rest/api/3/search/jql` endpoint (the removed `api/2` search is no longer used) with `jql`, `maxResults` (default `50`), optional `fields`, and an opaque `nextPageToken` for paging. The v3 response is normalized for legacy callers to `issues` plus `startAt: 0`, `maxResults`, and `total: issues.length`, with `nextPageToken`/`isLast` passed through unchanged. Issue CRUD, comments, and workflow transitions remain on `api/2`, and Jira v3 `description` values are ADF documents, so callers that need plain text (such as the harness `board.jira` intake) flatten them with the provider's `adfText()` helper.
 
 ## Redis adapter
 
