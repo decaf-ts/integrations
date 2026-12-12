@@ -35,6 +35,11 @@ Decorate decaf model classes with `@panel`, `@page`, or `@locale` from
 with `defineBundle` from `@decaf-ts/integrations/plugins/sdk`; it is a thin
 convenience over the decorator metadata, not a competing definition path.
 
+Every contribution must declare a human `title`/`label` and a `description`.
+The harness engine enumerates the plugin's live registrations and renders a
+`## What this plugin adds` section into the plugin README, so do not
+hand-maintain a contribution list here.
+
 The theme is data plus CSS. `src/backend/index.ts` registers the stylesheet
 contribution, and `theme/{{fileBase}}.css` overrides only the allowlisted host
 token families (`--dsw-alias-*`, `--dsh-*`) while the theme is active under
