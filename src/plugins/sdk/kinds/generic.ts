@@ -261,11 +261,13 @@ function envelope<K extends string, P>(
   kind: K,
   options: ContributionIdentity & P
 ): Contribution<K, P> {
-  const { id, pluginId, order, title, label, description, location, ...data } =
-    options as ContributionIdentity & P & { id: string };
+  const { id, pluginId, order, ...data } = options as ContributionIdentity &
+    P & { id: string };
   if (typeof id !== "string" || !id.trim().length) {
     throw new Error(`Contribution "${kind}" requires a non-empty id`);
   }
+  const { title, label, description, location } =
+    options as ContributionIdentity;
   return {
     kind,
     id,
