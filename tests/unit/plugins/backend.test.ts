@@ -9,6 +9,7 @@
 import { it } from "@decaf-ts/for-testing";
 import {
   BACKEND_PLUGIN_API_VERSION,
+  BACKEND_PLUGIN_CONTRIBUTION_KINDS,
   BACKEND_PLUGIN_STATES,
   BACKEND_PLUGIN_TRUST_MODEL,
   isBackendPluginContribution,
@@ -43,6 +44,20 @@ describe("isBackendPluginContribution", () => {
     expect(isBackendPluginContribution({ kind: "model", id: "user" })).toBe(
       true
     );
+  });
+
+  it("mirrors the additive session-activity kind", () => {
+    expect(BACKEND_PLUGIN_CONTRIBUTION_KINDS).toContain("session-activity");
+    expect(
+      isBackendPluginContribution({ kind: "session-activity", id: "x" })
+    ).toBe(true);
+  });
+
+  it("mirrors the additive message-action kind", () => {
+    expect(BACKEND_PLUGIN_CONTRIBUTION_KINDS).toContain("message-action");
+    expect(
+      isBackendPluginContribution({ kind: "message-action", id: "x" })
+    ).toBe(true);
   });
 
   it.each([

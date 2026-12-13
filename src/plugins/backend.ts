@@ -101,7 +101,11 @@ export type BackendPluginState = (typeof BACKEND_PLUGIN_STATES)[number];
  * @description Contribution kinds a backend plugin can register.
  * @summary The accepted values of {@link BackendPluginContributionKind}. Used
  * by {@link isBackendPluginContribution} to validate runtime contributions and
- * by {@link BackendPluginContext} to type the registration helpers.
+ * by {@link BackendPluginContext} to type the registration helpers. The
+ * additive client kinds `session-activity` and `message-action` are mirrored
+ * here so a backend plugin can declare them without a plugin API version bump;
+ * they travel through the open contribution envelope rather than a new root
+ * slot.
  *
  * @constant
  * @type {string[]}
@@ -120,6 +124,8 @@ export const BACKEND_PLUGIN_CONTRIBUTION_KINDS = [
   "locale",
   "llm-provider",
   "service",
+  "session-activity",
+  "message-action",
 ] as const;
 
 /**
