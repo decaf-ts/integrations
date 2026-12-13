@@ -44,6 +44,14 @@ export interface ContributionIdentity {
   pluginId?: string;
   /** Optional ordering hint; lower values are applied earlier. */
   order?: number;
+  /** Human-readable title shown to users. */
+  title?: string;
+  /** Short label used in the generated plugin README. */
+  label?: string;
+  /** What the contribution does once the owning plugin is enabled. */
+  description?: string;
+  /** How to reach the contribution (route, slot, command id, ...). */
+  location?: string;
 }
 
 /**
@@ -253,8 +261,8 @@ function envelope<K extends string, P>(
   kind: K,
   options: ContributionIdentity & P
 ): Contribution<K, P> {
-  const { id, pluginId, order, ...data } = options as ContributionIdentity &
-    P & { id: string };
+  const { id, pluginId, order, title, label, description, location, ...data } =
+    options as ContributionIdentity & P & { id: string };
   if (typeof id !== "string" || !id.trim().length) {
     throw new Error(`Contribution "${kind}" requires a non-empty id`);
   }
@@ -263,6 +271,10 @@ function envelope<K extends string, P>(
     id,
     ...(pluginId ? { pluginId } : {}),
     ...(typeof order === "number" ? { order } : {}),
+    ...(title ? { title } : {}),
+    ...(label ? { label } : {}),
+    ...(description ? { description } : {}),
+    ...(location ? { location } : {}),
     data: data as P,
   };
 }
