@@ -136,7 +136,6 @@ export class CalendarService extends Service {
     const filename = this.createFilename(options.title);
 
     log.verbose(`Calendar event created: ${filename}`);
-    log.debug(`Content for ${filename}: ${content}`);
 
     return {
       filename,
