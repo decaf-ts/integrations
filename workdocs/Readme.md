@@ -4,31 +4,28 @@
 
 ## Exports
 
-- `@decaf-ts/integrations`
-- `@decaf-ts/integrations/keycloak`
-- `@decaf-ts/integrations/kibana`
-- `@decaf-ts/integrations/nest`
-- `@decaf-ts/integrations/namespaces`
-- `@decaf-ts/integrations/feature-flags`
-- `@decaf-ts/integrations/redis`
-- `@decaf-ts/integrations/erpnext`
-- `@decaf-ts/integrations/sftp`
-- `@decaf-ts/integrations/comms` (+ `comms/{email,gmail,slack,teams,telegram}`)
-- `@decaf-ts/integrations/devops` (+ `devops/{github,gitlab}`)
-- `@decaf-ts/integrations/io` (+ `io/{airtable,google-sheets,graphql,spreadsheet}`)
-- `@decaf-ts/integrations/shared/http`
-- `@decaf-ts/integrations/loader`
-- `@decaf-ts/integrations/plugins`
-- `@decaf-ts/integrations/plugins/sdk`
-- `@decaf-ts/integrations/plugins/cli`
-- `@decaf-ts/integrations/plugins/kibana`
-- `@decaf-ts/integrations/plugins/superset`
+Published subpaths in `package.json`:
+
+- `@decaf-ts/integrations` (root: shared `utils`/`timeout`, plus `namespaces`, `feature-flags`, `process`, `fs`, `jobs`, `pty`, `sandbox`, `mcp`, `lsp`, `web`, `secrets/credentials`, `knowledge`)
+- Platform/services: `keycloak`, `kibana`, `nest`, `nest/pino`, `namespaces`, `feature-flags`, `loader`, `docker`, `redis`, `erpnext`, `shared/http`, `sftp` (+ `sftp/aws`, `sftp/ssh2`), `calendar` (+ `calendar/google-calendar`)
+- Communication: `comms` (+ `email`, `gmail`, `slack`, `teams`, `telegram`, `discord`, `whatsapp`, `outlook`, `imap`)
+- DevOps: `devops` (+ `github`, `gitlab`, `totp`, `ssh`, `git`)
+- IO: `io` (+ `airtable`, `google-sheets`, `graphql`, `spreadsheet`, `microsoft-excel`, `confluence`, `jira`, `google-docs`, `microsoft-sharepoint`)
+- Storage & secrets: `blob` (+ `s3`, `azure`, `gcp`, `local`, `memory`), `secrets` (+ `aws`, `azure`, `gcp`, `onepassword` — historical alias `oneppassword` — `vault`, `kubernetes`)
+- Plugins: `plugins` (+ `kibana`, `superset`, `sdk`, `cli`)
+- Other: `browser`, `cache`, `web`, `a2a`, `knowledge`, `compression`, `triggers` (+ `file`, `ical`, `rss`), `user-requests`
+
+> `ModelSecretService` and `FsSecretService` are re-exported by `./secrets`
+> (their `src/secrets/model` and `src/secrets/fs` folders are not separate
+> published subpaths). `SmtpClient` is exported by `comms/email`; there is no
+> `./smtp` export. There is no IPFS blob backend in the current module.
 
 ## Included Modules
 
 - Keycloak provisioning helpers for realms, users, roles, identity providers, and client-scoped role wiring.
 - Kibana provisioning helpers for spaces, data views, dashboards, and realm-specific access control, including a fluent `KibanaIndexBuilder` (Builder Pattern) for constructing index pattern configurations with exact match, prefix/glob, and logger-generated matching modes.
 - Nest-style JWT helpers for extracting Keycloak roles, namespace scopes, and user context from access tokens, plus the `namespace(...)` model decorator for auth-scoped metadata.
+- `@decaf-ts/integrations/nest/pino` exposes `NestLoggerAdapter` and `toNestLoggerService`, which adapt a decaf `Logger` to the Nest `LoggerService` contract so `for-nest`'s `NestBootstraper.enableLogger()` can opt back into decaf logging without a second backend.
 - Org-based authorization scaffolds for tenants, org units, principals, roles, permissions, grants, effective permissions, storage bindings, and authorization payload filters.
 - Feature-flag models, readers, services, decorators, and environment helpers, including the engine-capability-derived `EngineCapabilityFeatureFlagService` (see [Feature flags](#feature-flags)).
 - Dynamic object-loading helpers for models, adapters, repositories, services, controllers, environment objects, and Angular components.
@@ -92,7 +89,7 @@ The graph node families added in SAA-1027 stage 3b construct these service class
 
 ## Redis adapter
 
-The `./redis` export adds a Redis (and any Redis-compatible server, such as DragonflyDB) persistence adapter. Each model table is stored as a single Redis hash (`<prefix>:<table>`, default prefix `decaf:redis`) whose fields are record ids and whose values are serialized records. Because Redis hashes are not queryable, queries load the matching table and apply filtering, sorting, aggregation and pagination in JavaScript, mirroring the core RAM adapter.
+The `./redis` export adds a Redis (and any Redis-compatible server, such as DragonflyDB) persistence adapter. Each model table is stored as a Redis hash (`<prefix>:<table>`, default prefix `decaf:redis`) whose fields are record ids and whose values are serialized records. Decaf's existing `@index()` declarations now create secondary indexes: equality, `IN`, numeric/date ranges, and supported `AND`/`OR` conditions fetch matching candidates rather than transferring and rebuilding the entire table. Primary-key equality and `IN` queries read the requested records directly; unfiltered counts use Redis `HLEN`.
 
 ```ts
 import { RedisAdapter } from "@decaf-ts/integrations/redis";
@@ -106,16 +103,111 @@ await repo.create(new User({ name: "John" }));
 
 `RedisConfig` accepts a full `url` connection string (it takes precedence) or the discrete `host`, `port`, `username`, `password`, and `database` fields, plus `prefix` (key namespace, defaults to `decaf:redis`) and `user` (identity stamped on created/updated records).
 
+Declare indexes using the usual Decaf model decorators; mapped column names and the component fields of composite indexes are supported. The repository API stays the same:
+
+```ts
+@column("event_id")
+@index()
+eventId!: string;
+
+// Only matching delivery records are fetched and rebuilt.
+await deliveryRepo.select().where(deliveryRepo.attr("eventId").eq(eventId)).execute();
+```
+
+Secondary indexes are backfilled lazily on the first supported query. To move that initial cost to startup, call `await adapter.rebuildIndexes(Delivery, Subscription)`. Backfill uses `HSCAN` on a dedicated connection and publishes its indexes atomically under `WATCH`/`MULTI`/`EXEC`. A concurrent write aborts the backfill; the query safely uses the full-table path, and a later query retries. Explicit `rebuildIndexes()` raises `ConflictError` on that contention so callers can retry it during a quiet period.
+
+Records retain their existing storage format. Index data lives under `<prefix>:<table>:__indexes_v1*`, uses additional Redis memory, and is maintained atomically alongside each create/update/delete, including transactional commits. All writers must use the updated adapter before indexed reads are enabled. For a rolling upgrade, initially set `useSecondaryIndexes: false`, upgrade every writer, rebuild any previously created indexes, then enable indexed reads. Direct writes to the underlying hashes also require a subsequent rebuild.
+
 ### Local test setup
 
 `npm run prepare-it-tests` boots the DragonflyDB container from `docker/dragonfly-compose.yml` on `localhost:6379` (or run `docker compose -f docker/dragonfly-compose.yml up -d --wait` directly), then run the integration tests with `npm run test:integration`.
 
 ### Behaviour and limitations
 
-- Queries are evaluated in JavaScript over loaded tables (RAM-adapter semantics); sorting and aggregation are not pushed down to the server.
+- The original JavaScript predicate always checks candidates, preserving RAM-adapter comparison semantics. Sorting, projection, and most aggregation still run in JavaScript over those candidates. Unindexed predicates and unsupported query shapes retain the full-table fallback; `OR` only uses indexes when both branches can provide complete candidate sets.
+- Transactional queries use the table plus buffered writes to preserve read-your-writes. Index changes become visible at commit.
+- `useSecondaryIndexes: false` disables index planning for comparisons/debugging. Writes continue maintaining existing indexes.
 - `@transactional()` is backed by `RedisContextLock`, which buffers writes on a dedicated connection and commits them atomically with `WATCH`/`MULTI`/`EXEC` optimistic locking.
 - `createdBy`/`updatedBy` stamps require a user identity: pass `user` in the adapter config (or an explicit `UUID` flag), otherwise user identification throws `UnsupportedError`.
 - Observer events are broadcast on the `decaf:redis:events` pub/sub channel so every process sharing the database refreshes its observers.
+
+### Performance benchmark
+
+`REDIS_URL=redis://localhost:6379 npm run bench:redis -- --baseline-ref <git-ref> --sizes 1000,10000 --iterations 10 --repeat 3` compares the current adapter with the actual Redis adapter source extracted from the selected Git commit (`HEAD` by default). Each variant runs in its own process and isolated Redis namespace, with identical records and repository operations. The runner alternates variant order and saves raw latency samples, p50/p95, cold-start cost, and environment details under `workdocs/benchmarks/`. It measures indexed lookup, membership, due-delivery filtering, primary keys, counts, pagination, an unindexed fallback, and updates. Initial data loading and index backfill are excluded from the warm measurements and reported separately.
+
+The [recorded local run](workdocs/benchmarks/redis-indexes.json) compares commit `d7e5c9a` with this implementation on Redis 8.6.3 / Node 24.16.0. At 10,000 records (512-byte payloads, five measured operations per case, three repetitions), median p50 latencies were:
+
+| Operation | Original | Improved | Speedup |
+| --- | ---: | ---: | ---: |
+| Indexed equality | 815.21 ms | 2.81 ms | 290× |
+| Due-delivery filtering | 2,058.26 ms | 10.84 ms | 190× |
+| Primary-key query | 784.96 ms | 0.79 ms | 990× |
+| Unfiltered count | 805.04 ms | 0.27 ms | 3,025× |
+| Filtered pagination | 4,078.93 ms | 2.90 ms | 1,405× |
+| Unindexed fallback | 795.58 ms | 793.28 ms | ≈1× |
+| Update | 3.14 ms | 2.82 ms | 1.11× |
+
+The first indexed query, including backfill, took a median 462 ms at 10,000 records. These are sequential Jest-based repository-harness measurements, not production capacity estimates. The Redis regression set (95 distinct tests) passed against both Redis and default-configured Dragonfly; build, lint, and type checks also passed.
+
+### Native Redis versus Decaf overhead
+
+```sh
+REDIS_URL=redis://localhost:6379 npm run bench:redis:native -- \
+  --sizes 1000,10000 --iterations 200 --warmup 30 --repeat 3 \
+  --matches 10 --payload-bytes 512 --out workdocs/benchmarks/redis-native-optimized.json
+```
+
+This benchmark builds the package and runs compiled CommonJS under ordinary Node.js, without Jest timing instrumentation. It compares native node-redis commands, direct `RedisAdapter.read()`/`raw()` calls, and repository APIs for reads, counts, indexed equality, membership, due-delivery queries, and pagination.
+
+All three paths use the same connection, stored records, date codec, index Lua, result fields, ordering, and Redis command sequence. Native reads include decoding and mapping stored column names to domain fields; they do not construct Decaf models. The two Decaf paths reuse explicit context flags; child contexts are cleared outside timing before each simulated request so previous requests cannot inflate later samples. Connection setup, context construction, fixture loading, and index backfill are excluded. The adapter path uses prebuilt raw queries; the repository path includes statement building and normal repository processing. Pagination returns its page and total count from one query in every path.
+
+Before each timed block, the harness asserts the complete result against independently generated fixtures and verifies the Redis command sequence. Tracing is removed before warmup and timing. It checks the final result again after measurement. Variant order rotates by case and repetition; explicit garbage collection occurs outside timed blocks. The report contains every latency sample, p50/p95/p99, sequential operations/s, and the median absolute overhead in microseconds. These measurements isolate abstraction overhead rather than compare alternative Redis query algorithms or estimate concurrent production capacity.
+
+`tests/integration/redis-native-benchmark.test.ts` runs the same harness with a small workload to check equivalence and namespace cleanup, without asserting machine-dependent performance thresholds. Its full-record assertions include mapped columns such as `event_id → eventId` and revived Dates.
+
+The [optimized native comparison](workdocs/benchmarks/redis-native-optimized.json) used Redis 8.6.3, Node 24.16.0, 200 measured operations per case, 30 warmups, and three repetitions. At 10,000 records, median p50 latencies across repetitions were:
+
+| Operation | Native | Adapter | Repository |
+| --- | ---: | ---: | ---: |
+| Read one record | 0.038 ms | 0.058 ms | 0.251 ms |
+| Count | 0.032 ms | 0.050 ms | 0.110 ms |
+| Indexed equality (10 records) | 0.145 ms | 0.454 ms | 0.600 ms |
+| Membership (30 records) | 0.286 ms | 0.849 ms | 1.013 ms |
+| Due deliveries (50 records) | 2.227 ms | 3.083 ms | 3.252 ms |
+| Page of 5 plus total count | 0.145 ms | 0.450 ms | 0.610 ms |
+
+The [corrected pre-optimization baseline](workdocs/benchmarks/redis-native-corrected-baseline.json) uses the same request-state isolation. Repository equality improved from 0.764 to 0.600 ms, membership from 1.654 to 1.013 ms, and pagination from 1.459 to 0.610 ms. Pagination also halves backend queries; the other cases keep their Redis command sequences. The earlier `redis-native.json` retained child contexts across samples and is superseded for overhead analysis.
+
+The [CPU profile summary](workdocs/benchmarks/redis-optimization-profile.json) identified repeated reflection, per-row logging setup, and date normalization. Batch hydration now shares column resolution and logging setup per query; constructors, property setters, date formats, NULL clearing, and persistence metadata remain intact. Sort directions/types are resolved once per query, and counts avoid sorting. First-page totals share the page's snapshot, with a fallback for custom raw adapters that omit count metadata. Schema changes between queries and custom adapter reversion hooks remain supported.
+
+Remaining costs include core model construction/reflection, decorated date setters, and repository/context wrappers. For a 10-record equality query the measured overhead is about 309 µs through the adapter and 455 µs through the full repository. These costs are still measurable. Further reductions in date normalization and core context handling require work in those shared libraries. The regression set now contains 103 distinct checks, passing on Redis and default-configured Dragonfly; build, lint and type checks pass.
+
+Add `--profile-dir /tmp/redis-cpu --repeat 1` to collect Node CPU profiles. Profiled reports are marked `profiled: true`; use separate unprofiled runs for latency comparisons.
+
+The linked `decoration` metadata cache was measured separately in the [paired metadata comparison](workdocs/benchmarks/redis-metadata-comparison.json). Both modes use the same rebuilt dependencies and adapter code. `--metadata-cache off` installs the previous `Metadata.get()` algorithm only inside benchmark child processes; `--metadata-cache on` uses the linked implementation. Five pairs alternate cache-off/cache-on order, with 10,000 records, 500 measurements per case, 100 warmups, Redis 8.6.3, and Node 24.16.0. The table shows median p50 milliseconds across five processes per mode; positive reductions mean faster.
+
+| Operation | Adapter before | Adapter cached | Reduction | Repository before | Repository cached | Reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Read | 0.0606 | 0.0622 | -2.7% | 0.2354 | 0.2144 | 9.0% |
+| Count | 0.0512 | 0.0457 | 10.7% | 0.1165 | 0.1000 | 14.2% |
+| Equality | 0.4212 | 0.4473 | -6.2% | 0.6155 | 0.5763 | 6.4% |
+| Membership | 0.8640 | 0.9053 | -4.8% | 1.0902 | 1.0069 | 7.6% |
+| Due deliveries | 3.1805 | 3.0519 | 4.0% | 3.5538 | 3.3245 | 6.5% |
+| Page plus count | 0.4370 | 0.3623 | 17.1% | 0.6698 | 0.5565 | 16.9% |
+
+Repository medians improved across these cases; direct adapter results were mixed. The unchanged native control also varied between runs, and the comparison retains every pair and raw sample rather than treating small differences as guaranteed improvements. The [validation record](workdocs/benchmarks/redis-metadata-validation.json) covers 1,884 passing active tests across decoration, decorator-validation, core, for-nano, for-typeorm, and Redis. Core's filesystem watcher suite passed in an unprivileged container after the host user's exhausted inotify quota prevented its initial run. Existing skipped tests remain listed in the record.
+
+The later date/count regression investigation uses a [matched count audit](workdocs/benchmarks/redis-count-audit.json) and a [short-run control](workdocs/benchmarks/redis-count-short-control.json). The audit compiles legacy/current date utilities and decorators identically, tests two identical production-code controls, and rotates process and variant order. On fixed performance cores, the longer run measured 38.30 µs legacy and 39.35 µs optimized adapter counts (+2.8%), while the unchanged native control shifted +2.8% and identical optimized-code controls differed by +3.0%. Repeating the original 100-warmup/300-sample conditions after reads measured 41.31 versus 41.07 µs (-0.6%). These controls do not reproduce the earlier 14.7% count regression. Function coverage records zero date calls during count, with equality hydration as a positive control. Changing only the client CPU moved identical optimized-code counts from 40.68 µs on a performance core to 96.06 µs on an efficiency core, then back to 39.94 µs on the original core. This establishes substantial hardware sensitivity; the earlier runs did not record their actual CPU placement. The [investigation record](workdocs/benchmarks/redis-count-investigation.json) retains the profiling evidence and hardware checks.
+
+To repeat the count audit with linked sources, replace `CLIENT_CPU` and `PRE_DATE_COMMIT_SHA` below with an available CPU and the decorator-validation commit before the date changes. Put Redis on a separate physical core; record CPU placement on machines with performance and efficiency cores.
+
+```sh
+REDIS_URL=redis://localhost:6379 taskset -c CLIENT_CPU \
+  node bin/benchmark-redis-count.cjs --baseline-ref PRE_DATE_COMMIT_SHA \
+  --module ../decorator-validation --rounds 6 --warmup 3000 --iterations 5000
+```
+
+The native runner accepts `--operations count` to isolate count while preserving its original variant rotation, and `--round-offset` to vary that rotation across separate processes. Use `--operation-profile-dir /tmp/count-cpu` for CPU sampling of measured blocks, or `--operation-coverage-dir /tmp/count-calls --operations count,equality` to verify date-call counts against hydration. These diagnostic reports are marked `profiled: true` and are excluded from latency comparisons. The audit's `--operations read,count --variant-order fixed --warmup 100 --iterations 300` reproduces the original short-run warmup history.
 
 ## ERPNext adapter
 
@@ -150,7 +242,7 @@ Every provider supports recurring plans and subscriptions (`registerRecurringPla
 
 ### Live test stack
 
-The live integration tests run against a throwaway ERPNext v15 stack. `npm run prepare-it-tests` boots it alongside the other integration services; to boot only ERPNext, use `npm run prepare-it-tests:erpnext` (compose project `decaf-erpnext-integration`, API on `localhost:8181`). Enable live tests with `DECAF_ERPNEXT_IT=1`, `ERPNEXT_URL` and `ERPNEXT_TOKEN` (`api_key:api_secret`), then tear it down with `npm run teardown-it-tests:erpnext`. GitHub CI enables these tests and generates temporary credentials during the run. The full runbook is in `workdocs/services/erpnext-live-tests.md`.
+The live integration tests run against a throwaway ERPNext v15 stack: boot it with `npm run prepare-it-tests:erpnext` (compose project `decaf-erpnext-integration`, API on `localhost:8181`), opt in with `DECAF_ERPNEXT_IT=1` plus `ERPNEXT_URL` and `ERPNEXT_TOKEN` (`api_key:api_secret`), and tear it down with `npm run teardown-it-tests:erpnext`. The full runbook — token generation, site-setup notes, and the CI bridge-gateway caveat — is in `workdocs/services/erpnext-live-tests.md`.
 
 ## Feature flags
 
@@ -196,6 +288,51 @@ flags.isEnabled("engineLocalWorkflowList");            // true
 ```
 
 The manifest input is a structural subset of the as-graph manifest, so no import of the as-graph package is required and the dependency direction is preserved. All read paths (`isEnabled`, `resolveFeatureFlags`, `isEnabledForSubject`, `resolveFeatureFlagsForSubject`) resolve against the derived registry only, and `listEnabled()` returns the enabled flags as `FeatureFlag` models without touching a repository.
+
+### OpenFeature-compatible engine, providers, and `@featureFlag`
+
+The feature-flag platform is OpenFeature-shaped: types are local and structural (no hard `@openfeature/server-sdk` dependency), and any standard provider can be wrapped by `OpenFeatureProvider`. `FeatureFlagRuntime` holds the active client; `configure` installs an engine, `useClient` accepts an existing client, and the lazy default is a synchronous environment-backed engine.
+
+```ts
+import {
+  CompositeFeatureFlagProvider,
+  EnvironmentFeatureFlagProvider,
+  FeatureFlagRuntime,
+  FeatureFlagService,
+  RepositoryFeatureFlagProvider,
+  featureFlag,
+  featureFlagBootFilter,
+} from "@decaf-ts/integrations/feature-flags";
+
+const flagService = new FeatureFlagService();
+await flagService.initialize();
+
+await FeatureFlagRuntime.configure({
+  provider: new CompositeFeatureFlagProvider([
+    new RepositoryFeatureFlagProvider(flagService),
+    new EnvironmentFeatureFlagProvider(),
+  ]),
+});
+
+@featureFlag("billing")                       // whole-component UI + bootstrap route + boot gate
+class Invoice extends Model {
+  @featureFlag("billing.internalNote")        // per-field UI gate
+  internalNote!: string;
+}
+
+@featureFlag({ routes: "request", hideAs: 404 }, "billing")
+class BillingController {
+  @featureFlag("billing.invoices") list() {}
+}
+
+await service.boot(featureFlagBootFilter());
+```
+
+Provider keys are opaque/raw (`billing.v2` stays `billing.v2`); legacy environment keys remain available through normalized aliases. Environment flags load from the `featureFlag` tree via `FEATURE_FLAG__<KEY>` (double underscore between the prefix and key); for example `FEATURE_FLAG__BILLING_V2=true`. Malformed/disabled values follow the truth table: `{}`/`{ rolloutPercent: 25 }` are enabled, while `false`, `0`, `"false"`, and `{ enabled: false }` are disabled.
+
+Available providers: `EnvironmentFeatureFlagProvider`, `RepositoryFeatureFlagProvider`, `EngineManifestFeatureFlagProvider`, `CompositeFeatureFlagProvider`, `NoopProvider`, mutable `InMemoryFeatureFlagProvider`, `OpenFeatureProvider`, `OfrepProvider`, and the composition gates `AccessGateProvider`, `AuthGateProvider`, `AccountGateProvider`, `PrerequisiteGateProvider`, and `RolloutGateProvider`. `RepositoryFeatureFlagProvider` and the engine swap snapshots atomically and never throw from a synchronous getter; a read before initialization returns the caller default with `PROVIDER_NOT_READY`, and a missing key returns `FLAG_NOT_FOUND`.
+
+Route gating is split: model routes use the existing bootstrap `@BlockOperations` path (the route is not generated when the flag is off), while controller/method/repository-route gates are request-phase metadata in `for-http/server` (`RouteGateMetadata`, `appendRouteGate`, `routeGatesFor`, `evaluateRequestRouteGates`) consumed by the framework adapters. `@featureFlag` writes the UI gate under the literal `ui.visibility-gates` metadata key (class target) or `ui.properties.<field>.visibility-gates` (field target), the model/service boot key, and request route gates as appropriate; old names (`featureFlags`, `renderIfFeature`, `hideOnFeature`, `blockFeatureOperations`) remain as deprecated aliases.
 
 ## Credentials and namespace RLS
 
@@ -252,7 +389,7 @@ const { host, password } = await infra.retrieve("smtp/relay");
 
 ## SMTP email delivery
 
-`@decaf-ts/integrations/comms/email` exports `SmtpClient` (also via the `./smtp` subpath). `SmtpClient` delegates the SMTP protocol to the optional **`nodemailer`** peer (the same library n8n uses) instead of hand-rolling the wire protocol, while keeping the same `connect`/`send`/`close` surface over a pre-built raw MIME message:
+`@decaf-ts/integrations/comms/email` exports `SmtpClient`. `SmtpClient` delegates the SMTP protocol to the optional **`nodemailer`** peer (the same library n8n uses) instead of hand-rolling the wire protocol, while keeping the same `connect`/`send`/`close` surface over a pre-built raw MIME message:
 
 - `secure: true` opens an implicit-TLS socket from the first byte (default port `465`); `secure: false` (default) connects in plaintext and upgrades via STARTTLS (default port `587`).
 - Fail-closed plaintext AUTH: with credentials configured, the session must be encrypted before `AUTH LOGIN` is attempted; `allowPlaintextAuth` is the explicit opt-out for servers that cannot offer TLS.
@@ -317,15 +454,27 @@ All 13 as-graph node kinds that boot integrations services (comms, devops, io, a
 
 ## Optional peer dependencies
 
-Optional peers are declared in `peerDependenciesMeta`; each is also a dev dependency:
+Optional peers are declared in `peerDependenciesMeta`; install only the packages
+for the providers/backends you use. Each is also a dev dependency.
 
-| Peer | Needed for |
-|:-----|:-----------|
-| `@kubernetes/client-node` (`^2.0.2`) | Native Kubernetes Secrets backend (`KubernetesSecretService`). Install: `npm i @kubernetes/client-node`. |
-| `nodemailer` (`>=7.0.0`) | SMTP delivery (`SmtpClient`, `EmailService` SMTP path). Install: `npm i nodemailer`. |
-| `pg` (`>=8.0.0`) | Namespace RLS / credential / model-secret integration tests and applications driving the RLS bootstrap against Postgres. Install: `npm i pg`. |
-| `frappe-js-sdk` (`^1.14.1`) | ERPNext adapter (`ERPNextClient` Frappe REST transport). Install: `npm i frappe-js-sdk`. |
-| `stripe` (`^18.0.0`) | ERPNext Stripe payment provider (`StripePaymentProvider`). Install: `npm i stripe`. |
+| Peer group | Packages | Needed for |
+|:-----------|:---------|:-----------|
+| Kubernetes | `@kubernetes/client-node` (`^2.0.2`) | `KubernetesSecretService` |
+| Email | `nodemailer` (`^10.1.7`), `imapflow` (`^1.7.1`) | SMTP delivery (`SmtpClient`, `EmailService` SMTP path) and IMAP mailbox access (`comms/imap`, `EmailService` inbox) |
+| ERPNext | `frappe-js-sdk` (`^1.14.1`), `stripe` (`^18.0.0`) | ERPNext REST transport and the Stripe payment provider |
+| Redis | `redis` (`^6.3.0`) | Redis/Dragonfly persistence adapter |
+| AWS | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@aws-sdk/client-secrets-manager` | S3-compatible blob store and AWS Secrets Manager |
+| Azure | `@azure/identity`, `@azure/keyvault-secrets`, `@azure/storage-blob` | Azure Key Vault secrets and Azure Blob storage |
+| Google Cloud | `@google-cloud/secret-manager`, `@google-cloud/storage`, `@grpc/grpc-js` | Google Secret Manager and GCS blob storage |
+| NestJS | `@nestjs/common`, `@decaf-ts/for-nest` | Nest auth module/integration helpers |
+| HTTP & forms | `axios`, `form-data` | HTTP-based service transport and multipart uploads |
+| SFTP/SSH | `ssh2` | SFTP helpers and SSH devops |
+| Scheduling | `cron-parser` | Cron trigger parsing |
+| Metadata | `reflect-metadata` | Decorator metadata in consumer runtimes |
+
+`pg` is not declared in `peerDependenciesMeta`; install it (`npm i pg`) in
+applications or integration tests that drive `RlsBootstrapService` / the
+namespace RLS migration against Postgres.
 
 ## Integration-test infrastructure
 
@@ -335,7 +484,7 @@ Optional peers are declared in `peerDependenciesMeta`; each is also a dev depend
 - `docker/postgres-compose.yml` — `postgres:16` on host port `55435`, db `decaf_integration`, user `decaf` (RLS matrix, credential, and model-secret ITs; override the connection string with `DECAF_PG_URL`, default `postgresql://decaf:decaf-integration@localhost:55435/decaf_integration`).
 - `docker/mailpit-compose.yml` — Mailpit SMTP sink on `1025` (HTTP API/UI on `8025`), accepting any AUTH including plaintext so the SMTP credential path is exercisable locally (Email ITs).
 - `docker/azure-blob-compose.yml` — Azurite Blob Storage emulator on `localhost:10000` (Azure Blob integration tests).
-- `docker/erpnext-compose.yml` — ERPNext v15 stack on `localhost:8181` (ERPNext adapter live ITs). The standard preparation command starts this stack; live tests remain opt-in outside CI — see [ERPNext adapter](#erpnext-adapter) and `workdocs/services/erpnext-live-tests.md`.
+- `docker/erpnext-compose.yml` — ERPNext v15 stack on `localhost:8181` (ERPNext adapter live ITs). `prepare-it-tests` also runs `prepare-it-tests:erpnext`; the stack can be booted standalone with `npm run prepare-it-tests:erpnext`, while live tests remain opt-in via `DECAF_ERPNEXT_IT=1` — see [ERPNext adapter](#erpnext-adapter) and `workdocs/services/erpnext-live-tests.md`.
 
 Kubernetes secret integration tests are opt-in because they need a live cluster. Start minikube, point `KUBECONFIG` at it, and run the suite explicitly:
 
@@ -347,6 +496,43 @@ npm run test:integration:kubernetes
 The suite creates a disposable namespace, exercises the full CRUD contract, and deletes the namespace afterwards. Without a reachable cluster (and `KUBECONFIG`) it is skipped.
 
 Run the integration tests with `npm run test:integration`.
+
+## Service guides
+
+- [Keycloak services](./workdocs/services/keycloak.md)
+- [Kibana services](./workdocs/services/kibana.md)
+- [Nest integration helpers](./workdocs/services/nest.md)
+- [Docker Compose service](./workdocs/services/docker-compose.md)
+- [Secret services](./workdocs/services/secrets.md)
+- [Feature flags](./workdocs/services/feature-flags.md)
+- [ERPNext live tests](./workdocs/services/erpnext-live-tests.md)
+
+## FAQ and known issues
+
+- **Which import path should I use for `ModelSecretService` or `FsSecretService`?**
+  Use `@decaf-ts/integrations/secrets`. `./secrets/model` and `./secrets/fs`
+  exist as source folders but are not published subpaths in `package.json`.
+- **Which blob providers exist?** `local`, `memory`, `s3`, `minio`, `r2`,
+  `azure-blob`, and `gcs`. There is no IPFS blob provider in this module.
+- **Where is `SmtpClient` exported?** From `@decaf-ts/integrations/comms/email`;
+  there is no `@decaf-ts/integrations/smtp` subpath.
+- **Why didn't my service see my config?** Services are plain classes: construct
+  and `await instance.boot(config)` (or `initialize(config)`) before use. Plain
+  `boot` merges the matching Environment slice under the explicit config; use
+  `bootWithoutEnvironment(service, config)` from `shared/http` for hermetic
+  graph-node boots.
+- **Why does `RlsBootstrapService.apply()` throw `RlsFunctionOwnerError`?** The
+  executor role must be `SUPERUSER` or `BYPASSRLS`; `apply()` fails closed before
+  any DDL otherwise. Apply `sql/001_constraints.sql` and `sql/004_credentials.sql`
+  before the generated `sql/002_rls.sql` template.
+- **Why did a blob call fail before `initialize()`?** `BlobStoreFactory.create`
+  returns an uninitialized service; call `await service.initialize(config)` (and
+  for Azure emulators, create the container first).
+- **Can I use `@decaf-ts/integrations/nest` with a real IdP?** Yes; the handler
+  verifies the token through the injected Decaf `JwtService`. `KeycloakAuthHandler`
+  extracts roles/identity; use `KeycloakNamespaceAuthHandler` for namespace scopes.
+- **Which peer packages are required?** Only those for the provider you import;
+  see [Optional peer dependencies](#optional-peer-dependencies).
 
 ## Notes
 

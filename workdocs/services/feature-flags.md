@@ -41,13 +41,12 @@ Legacy environment/DB names remain resolvable through normalized aliases.
 
 UI gates are written under `ui.visibility-gates` (class) or
 `ui.properties.<field>.visibility-gates` (field) as
-`{ id, kind: "show" | "hide", predicate }[]`; the predicate resolves
-`FeatureFlagRuntime.client()` lazily at render time. The `kind` is the UI
-effect selector (contract 6.3): `"show"` is a render gate that removes the
-target when the predicate is false, while `"hide"` keeps the target mounted
-and sets the DOM `hidden` marker. `featureHide`/`hideOnFeature` and
-`{ ui: "hide" }` emit `kind: "hide"`; `featureRender`, `featureFlag`'s default
-UI mode, and `{ ui: "class" | "fields" | "render" }` emit `kind: "show"`.
+`{ id, kind: "show", predicate }[]`; the predicate resolves `FeatureFlagRuntime.client()`
+lazily at render time. Contract 6.5 is render-only: every feature-flag emitter
+(including the deprecated `featureHide`/`hideOnFeature` aliases and
+`{ ui: "hide" }`) emits `kind: "show"` (remove when the predicate fails). DOM-level
+hide gates are owned by `ui-decorators` (`hideOn`/`hidden`/`hideFor`), not by
+feature flags.
 
 ## Boot filter
 
@@ -62,3 +61,77 @@ The default surfaces a repository read failure and fails initialization/refresh;
 `ignore` keeps the environment snapshot and reports through `onRepositoryError`.
 Snapshots are deep-cloned and swapped atomically; `cacheTtlMs` and
 `refreshSnapshot()` control staleness.
+
+## Basic usage
+
+```ts
+import {
+  FeatureFlagRuntime,
+  FeatureFlagService,
+  featureFlag,
+  featureFlagBootFilter,
+} from "@decaf-ts/integrations/feature-flags";
+import { Model } from "@decaf-ts/decorator-validation";
+
+const flags = new FeatureFlagService();
+await flags.initialize(); // environment-backed by default
+flags.isEnabled("billing");
+
+// Configure the runtime client used by decorators/providers.
+await FeatureFlagRuntime.configure({ keys: ["billing", "billing.internalNote"] });
+
+@featureFlag("billing")
+class Invoice extends Model {
+  @featureFlag("billing.internalNote")
+  internalNote!: string;
+}
+
+// Skip gated services/models during Service.boot.
+const filter = featureFlagBootFilter();
+```
+
+## Engine capability flags
+
+`EngineCapabilityFeatureFlagService` derives flags exclusively from a served
+engine capability manifest; `isEngineEnabled` / `isEngineFeatureEnabled` are
+fail-closed (only `SUPPORTED` entries enable a feature).
+
+```ts
+import { EngineCapabilityFeatureFlagService } from "@decaf-ts/integrations/feature-flags";
+
+const capabilities = new EngineCapabilityFeatureFlagService();
+await capabilities.initialize({
+  manifest: {
+    engines: [
+      {
+        engineId: "local",
+        capabilities: [{ feature: "codeMode", verdict: "SUPPORTED" }],
+      },
+    ],
+    defaultEngineId: "local",
+  },
+});
+
+capabilities.isEngineEnabled("local");              // true
+capabilities.isEngineFeatureEnabled("local", "codeMode"); // true
+capabilities.isEnabled("engineLocalCodeMode");     // true
+```
+
+## FAQ and known issues
+
+- **Is `featureHide` a DOM hide gate?** No. It is a deprecated alias of
+  render-remove and emits a `"show"` UI gate (contract 6.5). Use
+  `ui-decorators` for DOM-level hide behavior.
+- **Which names are current vs deprecated?** Current: `featureFlag`,
+  `featureRoute`, `featureService`, `featureRender`, `featureHide`, `featureAuth`.
+  Deprecated aliases: `featureFlags`, `renderIfFeature`, `hideOnFeature`,
+  `blockFeatureOperations`.
+- **Why is a flag disabled?** Check the truth table above and the provider key:
+  keys are opaque/raw; environment flags need the `FEATURE_FLAG__` prefix.
+- **Are flags read from the environment for `EngineCapabilityFeatureFlagService`?**
+  No. It reads only the capability manifest and fails closed on undeclared
+  engines/features; `syncFromEnvironment()` throws an `InternalError`.
+- **How do I make a repository failure non-fatal during refresh?** Set
+  `repositoryFailurePolicy: "ignore"` and supply `onRepositoryError`.
+- **What subject scopes exist for access rows?** `FeatureFlagAccessSubjectType`
+  supports `user`, `account`, `namespace`, `model`, `route`, and `ui`.

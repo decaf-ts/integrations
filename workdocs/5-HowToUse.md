@@ -4,7 +4,7 @@
 
 Prerequisites:
 - Postgres schema and migrations for the namespace tables
-- The SQL artifacts in `integrations/sql/001_constraints.sql`, `integrations/sql/002_rls.sql`, and `integrations/sql/003_indexes.sql`
+- The SQL artifacts in `integrations/sql/`: `001_constraints.sql`, `004_credentials.sql`, `002_rls.sql`, and `003_indexes.sql` (apply `002_rls.sql` through `RlsBootstrapService.apply()` or a migration runner after the schema/credential scripts)
 - A trusted application layer that resolves subjects to principals at auth-priming time and carries `principalId` on the request context — the `@decaf-ts/for-typeorm` adapter binds `app.principal_id` transaction-locally for RLS-scoped reads (see [RLS requirements](#rls-requirements))
 
 ## Public surface
@@ -12,14 +12,15 @@ Prerequisites:
 Importing the namespace entry point gives you:
 
 - `types`: enums and DTOs such as `IsolationTier`, `MembershipStatus`, `PrincipalKind`, `ScopeKind`, `PermissionCategory`, `ResourceVisibility`, `StorageKind`, `StorageBindingKind`, and the input/context interfaces
-- `utils`: reusable helpers such as `buildAccessContext`, `buildArangoContext`, `buildQdrantFilter`, `lowerSlug`, `sameTenant`, `relationMatch`, and the relation policy constants
+- `utils`: reusable helpers such as `buildAccessContext`, `buildArangoContext`, `buildQdrantFilter`, `lowerSlug`, `sameTenant`, `relationMatch`, the relation policy constants, `BaseModelService`, and `AuthorizationError`/`transactional` re-exports
 - `models`: all authorization models, including tenants, org units, users, groups, principals, memberships, roles, permissions, resource grants, effective permissions, and storage bindings
-- `services`: the repository-backed service layer for CRUD, hierarchy management, bootstrap, authorization, and policy materialization
+- `services`: the repository-backed service layer for CRUD, hierarchy management, bootstrap, authorization, credentials, and policy materialization
+- `rls`: `RlsBootstrapService`, `RlsFunctionOwnerError`, `runAsPrincipal`, `resolvePrincipalForSubject`, `namespaceRlsSessionBinding`, and `namespaceRlsTypeORMOptions`
 
 The subpath is exported as `@decaf-ts/integrations/namespaces`.
 
 The Nest auth helpers in `@decaf-ts/integrations/nest` also understand namespace scopes and keep them separate from regular roles. Namespace scopes can be supplied via the `namespaces` claim, the `namespace` claim, or a Keycloak role prefixed with `namespace:`.
-Use the `namespace(...)` decorator exported by `@decaf-ts/integrations/nest` to attach those scopes to models.
+Use `KeycloakNamespaceAuthHandler` (from `@decaf-ts/integrations/nest`) to extract those scopes into `KeycloakAuthData.namespaces`; use the `namespace(...)` decorator exported by the same subpath to attach scope requirements to models.
 
 ## Basic import
 
@@ -212,19 +213,22 @@ await system.onboardUserToTenantAndOrgUnit(
 The Keycloak helper exports in `@decaf-ts/integrations/nest` normalize namespace scopes so they can be reused by the auth system and UI guards:
 
 - `extractKeycloakNamespaces()` collects namespaces from `namespaces`, `namespace`, and `namespace:`-prefixed roles.
-- `extractKeycloakRoles()` keeps regular roles only.
-- `KeycloakAuthHandler` binds both `roles` and `namespaces` onto the request context.
+- `extractKeycloakRoles()` keeps regular roles only (namespace-prefixed roles are excluded).
+- `KeycloakAuthHandler` binds decoded/verified `roles` (plus `user`, `organization`, `token`, `isPublic`); `KeycloakNamespaceAuthHandler` additionally extracts and binds `namespaces`.
 
 ## How to extend the namespace
 
-To add a new authorization concept, follow the existing pattern:
+Models live under `src/namespaces/models/*.model.ts` (re-exported from
+`src/namespaces/models/index.ts`) and services live under
+`src/namespaces/services/*.service.ts` (re-exported from
+`src/namespaces/services/index.ts`). To add a new authorization concept:
 
-1. Add the model in `src/namespaces/models/` and export it from `src/namespaces/models/index.ts`.
-2. Add the service in `src/namespaces/services/` and export it from `src/namespaces/services/index.ts`.
-3. Extend `types.ts` if the feature needs new enums or DTOs.
-4. Add helper functions to `utils.ts` only when the logic is shared across services.
-5. Add or update SQL migrations when the feature needs constraints, indexes, or RLS.
-6. Add targeted unit tests in `tests/unit/namespaces/` and integration tests when the flow depends on live persistence.
+1. Add the model file under `src/namespaces/models/` and export it from `src/namespaces/models/index.ts`.
+2. Add the service under `src/namespaces/services/` and export it from `src/namespaces/services/index.ts`.
+3. Extend `src/namespaces/types.ts` if the feature needs new enums or DTOs.
+4. Add helper functions to `src/namespaces/utils.ts` only when the logic is shared across services.
+5. Add or update SQL artifacts under `integrations/sql/` when the feature needs constraints, indexes, or RLS (regenerate `002_rls.sql` from `src/namespaces/rls/rls.template.ts`; never edit it by hand).
+6. Add targeted unit tests in `tests/unit/namespaces/` and integration tests under `tests/integration/namespaces/` when the flow depends on live persistence.
 
 Use `BaseModelService` as the default service base. Keep domain-specific logic in services, not in the models.
 
@@ -235,3 +239,29 @@ Use `BaseModelService` as the default service base. Keep domain-specific logic i
 - `ResourceLifecycleService` deletes resource grants before deleting the protected resource row.
 - `StorageBindingService` records which storage backend a tenant is using.
 - `AuthzService` should be fed by repository-backed data sources or live persistence adapters, never by hard-coded fixtures in production code.
+
+## FAQ and known issues
+
+- **Do I need to boot a persistence adapter before using the services?** Yes.
+  The namespace services are repository-backed model services; boot the Decaf
+  persistence adapter for the namespace models before calling them. `AuthzService`
+  instead works over the `AuthzDataSources` callbacks you inject.
+- **Why does `RlsBootstrapService.apply()` throw `RlsFunctionOwnerError`?** The
+  connected role (or the migration executor role) must be `SUPERUSER` or
+  `BYPASSRLS` so the `SECURITY DEFINER` helper functions get a safe owner; the
+  service fails closed before sending any DDL otherwise.
+- **Why do RLS-protected reads return no rows?** A context without a resolvable
+  `principalId` leaves `app.principal_id` unbound and RLS denies protected rows
+  by default. Resolve the principal at auth-priming time with
+  `resolvePrincipalForSubject(...)` on a privileged connection and carry its id
+  on the request context (or spread `namespaceRlsTypeORMOptions()` into the
+  TypeORM adapter options).
+- **Can I set the principal session-wide?** No. `setPrincipal`/`setTenant` accept
+  only transaction-local binding (`{ local: true }`, the default); pass
+  `{ local: false }` and the call throws `ValidationError`. Use
+  `runAsPrincipal(...)` for a transaction-scoped callback.
+- **What does `bootstrapTenantFromTemplate(template)` return?** `{ tenantId,
+  rootOrgUnitId, ownerUserId, ownerPrincipalId }`.
+- **Which SQL file creates the credential columns/indexes?** `sql/004_credentials.sql`
+  adds credential/secret namespacing and the unique `(name, version)` index; it
+  runs before `sql/002_rls.sql`.
