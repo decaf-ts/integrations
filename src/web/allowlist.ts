@@ -183,35 +183,71 @@ function ipv4ToNumber(address: string): number | null {
 }
 
 function isPrivateIpv6(address: string): boolean {
-  const value = address.toLowerCase();
+  const value = canonicalIpv6(address);
+  if (value === null) return true;
   if (value === "::1" || value === "::") return true;
   if (value.startsWith("::ffff:")) {
     const mapped = decodeMappedIpv4(value.slice("::ffff:".length));
     return mapped === null ? true : isPrivateIpv4(mapped);
   }
-  const groups = value.split(":");
-  const first = parseInt(groups[0] || "0", 16);
-  if (!Number.isFinite(first)) return true;
+  const groups = expandIpv6(value);
+  // Added because it caused a problem in @decaf-ts/harness: the egress policy of
+  // its provider connections accepted a link-local metadata address in these forms.
+  if (embeddedIpv4(groups).some(isPrivateIpv4)) return true;
+  const [first, second, third] = groups;
+  // Local-use NAT64 (64:ff9b:1::/48): the operator picks where the IPv4 address
+  // sits, so it cannot be read reliably and the whole range counts as private.
+  if (first === 0x64 && second === 0xff9b && third === 1) return true;
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
   if ((first & 0xff00) === 0xff00) return true;
-  if (first === 0x2001 && parseInt(groups[1] || "0", 16) === 0x0db8) return true;
+  if (first === 0x2001 && second === 0x0db8) return true;
   return false;
 }
 
-function decodeMappedIpv4(rest: string): string | null {
-  if (rest.includes(".")) {
-    return /^\d{1,3}(\.\d{1,3}){3}$/.test(rest) ? rest : null;
+/** Lower-case, compressed, hexadecimal form without the zone id. */
+function canonicalIpv6(address: string): string | null {
+  try {
+    return normalizeHost(new URL(`http://[${address.split("%")[0]}]/`).hostname);
+  } catch {
+    return null;
   }
+}
+
+/** The eight 16-bit groups of a canonical IPv6 address. */
+function expandIpv6(canonical: string): number[] {
+  const [head, tail] = canonical
+    .split("::")
+    .map((part) => (part ? part.split(":") : []));
+  const rest = tail ?? [];
+  const zeros = new Array<string>(8 - head.length - rest.length).fill("0");
+  return [...head, ...zeros, ...rest].map((group) => parseInt(group, 16));
+}
+
+/** Every IPv4 address that a transition format carries inside the groups. */
+function embeddedIpv4(groups: readonly number[]): string[] {
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+  const found: string[] = [];
+  const middleIsZero = (g2 | g3 | g4 | g5) === 0;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && middleIsZero;
+  const compatible = (g0 | g1) === 0 && middleIsZero;
+  const isatap = (g4 === 0 || g4 === 0x0200) && g5 === 0x5efe;
+  if (nat64 || compatible || isatap) found.push(groupsToIpv4(g6, g7));
+  // 6to4
+  if (g0 === 0x2002) found.push(groupsToIpv4(g1, g2));
+  // Teredo stores the client address inverted
+  if (g0 === 0x2001 && g1 === 0) {
+    found.push(groupsToIpv4(g6 ^ 0xffff, g7 ^ 0xffff));
+  }
+  return found;
+}
+
+function groupsToIpv4(high: number, low: number): string {
+  return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+}
+
+function decodeMappedIpv4(rest: string): string | null {
   const groups = rest.split(":");
   if (groups.length !== 2) return null;
-  const high = parseInt(groups[0], 16);
-  const low = parseInt(groups[1], 16);
-  if (!Number.isFinite(high) || !Number.isFinite(low)) return null;
-  return [
-    (high >> 8) & 0xff,
-    high & 0xff,
-    (low >> 8) & 0xff,
-    low & 0xff,
-  ].join(".");
+  return groupsToIpv4(parseInt(groups[0], 16), parseInt(groups[1], 16));
 }

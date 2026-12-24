@@ -1,6 +1,7 @@
 import {
   assertAllowedUrl,
   isAllowedHost,
+  isBlockedAddress,
   isBlockedHostname,
   isWebError,
   normalizeAllowlist,
@@ -134,5 +135,72 @@ describe("web host classification helpers", () => {
     ).toEqual(["example.com", "*.foo.com"]);
     expect(normalizeAllowlist(undefined)).toEqual([]);
     expect(normalizeAllowlist(null)).toEqual([]);
+  });
+});
+
+describe("IPv4 addresses embedded in IPv6 (isBlockedAddress)", () => {
+  it.each([
+    // NAT64 64:ff9b::/96
+    "64:ff9b::a9fe:a9fe",
+    "64:FF9B::A9FE:A9FE",
+    "64:ff9b::169.254.169.254",
+    "0064:ff9b:0000:0000:0000:0000:a9fe:a9fe",
+    "[64:ff9b::a9fe:a9fe]",
+    "64:ff9b::127.0.0.1",
+    "64:ff9b::10.0.0.1",
+    "64:ff9b::192.168.1.1",
+    // IPv4-compatible ::/96
+    "::a9fe:a9fe",
+    "::169.254.169.254",
+    "0:0:0:0:0:0:A9FE:A9FE",
+    "::127.0.0.1",
+    "::172.16.0.1",
+    // 6to4 2002::/16
+    "2002:a9fe:a9fe::",
+    "2002:A9FE:A9FE:0:0:0:0:1",
+    "2002:7f00:1::1",
+    "2002:c0a8:101::808:808",
+    // Local-use NAT64 64:ff9b:1::/48
+    "64:ff9b:1::a9fe:a9fe",
+    "64:ff9b:1:a9fe:a9:fe00::",
+    // Teredo 2001::/32, inverted client address
+    "2001::5601:5601",
+    "2001:0:808:808:0:0:80ff:fffe",
+    // ISATAP
+    "2606:4700::5efe:169.254.169.254",
+    "2606:4700::200:5efe:10.0.0.1",
+  ])("blocks %s", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    "64:ff9b::808:808",
+    "64:ff9b::8.8.8.8",
+    "::8.8.8.8",
+    "2002:808:808::1",
+    "2001::f7f7:f7f7",
+    "2606:4700::5efe:8.8.8.8",
+    "::ffff:8.8.8.8",
+    "0:0:0:0:0:ffff:808:808",
+    "2606:4700:4700::1111",
+    "2001:4860:4860::8888",
+  ])("judges %s as public", (address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
+
+  it.each([
+    "::",
+    "::1",
+    "0:0:0:0:0:0:0:1",
+    "::ffff:169.254.169.254",
+    "0:0:0:0:0:ffff:a9fe:a9fe",
+    "::ffff:0:808:808",
+    "fe80::1%eth0",
+    "fe80::5efe:808:808",
+    "fd00::1",
+    "ff02::1",
+    "2001:db8::1",
+  ])("keeps %s blocked", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
   });
 });
