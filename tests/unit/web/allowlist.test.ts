@@ -169,6 +169,10 @@ describe("IPv4 addresses embedded in IPv6 (isBlockedAddress)", () => {
     // ISATAP
     "2606:4700::5efe:169.254.169.254",
     "2606:4700::200:5efe:10.0.0.1",
+    // Deprecated site-local fec0::/10
+    "fec0::",
+    "fec0::1",
+    "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
@@ -184,6 +188,7 @@ describe("IPv4 addresses embedded in IPv6 (isBlockedAddress)", () => {
     "0:0:0:0:0:ffff:808:808",
     "2606:4700:4700::1111",
     "2001:4860:4860::8888",
+    "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
   ])("judges %s as public", (address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });

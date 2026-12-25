@@ -200,6 +200,8 @@ function isPrivateIpv6(address: string): boolean {
   if (first === 0x64 && second === 0xff9b && third === 1) return true;
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
+  // Deprecated IPv6 site-local fec0::/10.
+  if ((first & 0xffc0) === 0xfec0) return true;
   if ((first & 0xff00) === 0xff00) return true;
   if (first === 0x2001 && second === 0x0db8) return true;
   return false;
