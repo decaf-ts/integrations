@@ -1,8 +1,22 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import { JobError } from "./errors";
-import type { JobHooks, JobOutcome, JobSpec } from "./types";
+import type { JobHooks, JobLogSink, JobOutcome, JobSpec } from "./types";
 
+/**
+ * @description Input describing an external command background job.
+ * @summary Supplies the argv, working directory, environment and optional metadata used by {@link createCommandSpec}. When `logSink` is provided it is copied onto the resulting {@link JobSpec} so the job's stdout/stderr lines can be mirrored into a decaf logger.
+ * @interface CommandJobInput
+ * @property {readonly string[]} argv - Non-empty command argv; `argv[0]` must be a program name.
+ * @property {string} [cwd] - Working directory; defaults to the current process directory.
+ * @property {NodeJS.ProcessEnv} [env] - Environment overrides merged over `process.env`.
+ * @property {string} [owner] - Optional job owner.
+ * @property {string} [label] - Optional display label; defaults to the joined argv.
+ * @property {string} [kind] - Optional job kind; defaults to `"bash"`.
+ * @property {number} [graceMs] - Positive grace period in milliseconds between treating a cancel as SIGTERM and escalating to SIGKILL; defaults to `250`.
+ * @property {JobLogSink} [logSink] - Optional task log sink propagated to the returned job spec.
+ * @memberOf module:integrations
+ */
 export interface CommandJobInput {
   argv: readonly string[];
   cwd?: string;
@@ -11,6 +25,7 @@ export interface CommandJobInput {
   label?: string;
   kind?: string;
   graceMs?: number;
+  logSink?: JobLogSink;
 }
 
 const DEFAULT_GRACE_MS = 250;
@@ -57,6 +72,15 @@ function terminateGroup(
   }
 }
 
+/**
+ * @description Builds a {@link JobSpec} that runs an external command as a managed background job.
+ * @summary Validates the argv, resolves the working directory, defaults the label to the joined argv and the kind to `"bash"`, normalizes `graceMs`, and propagates `owner` and `logSink` onto the spec. The returned spec's `run` spawns the program without a shell (detached process group on non-Windows), forwards `stdout`/`stderr` chunks to `job.append` with their channels, and returns cancel/done hooks. Cancelling sends `SIGTERM` to the process group and escalates to `SIGKILL` after `graceMs`; the done promise settles with `completed`, `failed` or `killed` plus exit code/detail.
+ * @param {CommandJobInput} input - The command job configuration.
+ * @returns {JobSpec} The job specification ready for {@link JobRegistry.create}.
+ * @function createCommandSpec
+ * @memberOf module:integrations
+ * @throws {JobError} When argv is not a non-empty string array or `argv[0]` is blank (`JOB_INVALID`).
+ */
 export function createCommandSpec(input: CommandJobInput): JobSpec {
   const argv = assertArgv(input.argv);
   const cwd = resolve(input.cwd ?? process.cwd());
@@ -77,6 +101,7 @@ export function createCommandSpec(input: CommandJobInput): JobSpec {
     kind,
     label,
     owner: input.owner,
+    logSink: input.logSink,
     run(job): JobHooks {
       const [program, ...args] = argv;
       let child: ChildProcess | undefined;
