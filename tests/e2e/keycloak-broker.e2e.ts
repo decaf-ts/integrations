@@ -1,5 +1,5 @@
 import { it } from "@decaf-ts/for-testing";
-import { afterAll, beforeAll, describe, expect, jest } from "@jest/globals";
+import { afterAll, beforeAll, beforeEach, describe, expect, jest } from "@jest/globals";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -211,6 +211,22 @@ function jwtPayload(token: string): Json {
   return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as Json;
 }
 
+type BrokerLoginStep = "profile" | "link" | "done";
+
+async function waitForBrokerLoginStep(
+  page: Page,
+  timeoutMs = 15000
+): Promise<BrokerLoginStep> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await page.locator("#firstName").count()) return "profile";
+    if (await page.locator("#linkAccount").count()) return "link";
+    if (!page.url().includes("/login-actions/")) return "done";
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for broker login step (url: ${page.url()})`);
+}
+
 async function loginAtKeycloak(
   page: Page,
   provider?: "External Keycloak OIDC" | "External Keycloak SAML",
@@ -225,25 +241,32 @@ async function loginAtKeycloak(
   await page.locator("#username").fill(username);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (
-      (await page.locator("#firstName").count()) ||
-      (await page.locator("#linkAccount").count())
-    )
-      break;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  if (await page.locator("#firstName").count()) {
-    await page.locator("#email").fill("broker@example.com");
-    await page.locator("#firstName").fill("Broker");
-    await page.locator("#lastName").fill("User");
-    await page.locator("#kc-idp-review-profile-form input[type=submit]").click();
-  }
-  if (linkExisting && (await page.locator("#linkAccount").count())) {
+  for (let step = 0; step < 8; step += 1) {
+    const state = await waitForBrokerLoginStep(page);
+    if (state === "done") return;
+    if (state === "profile") {
+      await page.locator("#email").fill("broker@example.com");
+      await page.locator("#firstName").fill("Broker");
+      await page.locator("#lastName").fill("User");
+      await page.locator("#kc-idp-review-profile-form input[type=submit]").click();
+      await page
+        .locator("#firstName")
+        .waitFor({ state: "detached", timeout: 15000 })
+        .catch(() => undefined);
+      continue;
+    }
+    if (!linkExisting) {
+      throw new Error("Unexpected account linking step during broker login");
+    }
     await page.locator("#linkAccount").click();
     await page.locator("#password").fill(LOCAL_LINK_PASSWORD);
     await page.locator("#kc-login").click();
+    await page
+      .locator("#linkAccount")
+      .waitFor({ state: "detached", timeout: 15000 })
+      .catch(() => undefined);
   }
+  throw new Error(`Broker login did not complete (url: ${page.url()})`);
 }
 
 async function setLocalLinkPassword(token: string): Promise<void> {
@@ -543,6 +566,10 @@ describe("Keycloak realm brokering (live OIDC/SAML)", () => {
     await browser?.close();
     callback?.server.close();
     await dockerService?.down();
+  });
+
+  beforeEach(async () => {
+    mainAdminToken = await adminToken(MAIN_KEYCLOAK);
   });
 
   it("completes OIDC brokering through Traefik and oauth2-proxy", async () => {

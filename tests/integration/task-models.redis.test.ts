@@ -1,6 +1,6 @@
 import { it } from "@decaf-ts/for-testing";
 import { describe, expect, beforeAll, afterEach, afterAll, jest } from "@jest/globals";
-import { defaultQueryAttr, OrderDirection, Repository } from "@decaf-ts/core";
+import { defaultQueryAttr, installCore, OrderDirection, Repository, uninstallCore } from "@decaf-ts/core";
 import {
   TaskBackoffModel,
   TaskEventModel,
@@ -55,6 +55,7 @@ describe("TaskModel and TaskEventModel repositories against DragonflyDB", () => 
   let eventRepo: Repository<TaskEventModel, any>;
 
   beforeAll(async () => {
+    installCore();
     resources = await setupRedisAdapter("task-models", "redis-task-models");
     adapter = resources.adapter;
     taskRepo = Repository.forModel(TaskModel, adapter.alias);
@@ -72,6 +73,7 @@ describe("TaskModel and TaskEventModel repositories against DragonflyDB", () => 
 
   afterAll(async () => {
     await cleanupRedisTestResources(resources);
+    uninstallCore();
   });
 
   it("performs task CRUD operations", async () => {

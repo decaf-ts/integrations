@@ -1,4 +1,11 @@
-import { Condition, GroupOperator, Operator } from "@decaf-ts/core";
+import {
+  Condition,
+  GroupOperator,
+  Operator,
+  columnName as modelColumnName,
+  indexes as modelIndexes,
+  tableName as modelTableName,
+} from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import type { Constructor } from "@decaf-ts/decoration";
 import { WatchError } from "redis";
@@ -248,16 +255,16 @@ export class RedisIndexes {
   async rebuild(clazz: Constructor<Model>): Promise<boolean> {
     const fields = this.fields(clazz);
     if (!fields.length) return true;
-    return this.build(this.adapter.recordKey(Model.tableName(clazz)), fields);
+    return this.build(this.adapter.recordKey(modelTableName(clazz)), fields);
   }
 
   private fields(clazz: Constructor<Model>): string[] {
     const fields = new Set<string>();
-    for (const [attribute, variants] of Object.entries(Model.indexes(clazz))) {
-      fields.add(Model.columnName(clazz, attribute as keyof Model));
+    for (const [attribute, variants] of Object.entries(modelIndexes(clazz))) {
+      fields.add(modelColumnName(clazz, attribute as keyof Model));
       for (const variant of Object.values(variants))
         for (const component of variant.compositions ?? [])
-          fields.add(Model.columnName(clazz, component as keyof Model));
+          fields.add(modelColumnName(clazz, component as keyof Model));
     }
     return [...fields].map(encode).sort();
   }
@@ -305,11 +312,11 @@ export class RedisIndexes {
           return undefined;
         return { op: "ids", ids: [...new Set<string>(values.map(String))] };
       }
-      const field = encode(Model.columnName(clazz, attr1 as keyof Model));
+      const field = encode(modelColumnName(clazz, attr1 as keyof Model));
       if (!fields.has(field)) return undefined;
       return { op: "eq", field, values: values.map((v) => indexValue(v, "")) };
     }
-    const field = encode(Model.columnName(clazz, attr1 as keyof Model));
+    const field = encode(modelColumnName(clazz, attr1 as keyof Model));
     if (!fields.has(field)) return undefined;
     const bound = (value: unknown): number | undefined =>
       value instanceof Date
@@ -356,7 +363,7 @@ export class RedisIndexes {
     const fields = this.fields(clazz);
     const plan = this.plan(clazz, condition, new Set(fields));
     if (!plan) return undefined;
-    const table = this.adapter.recordKey(Model.tableName(clazz));
+    const table = this.adapter.recordKey(modelTableName(clazz));
     const signature =
       plan.op === "ids" ? "[]" : await this.ensure(table, fields);
     if (signature === undefined) return undefined;
