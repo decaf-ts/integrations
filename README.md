@@ -4,26 +4,23 @@
 
 ## Exports
 
-- `@decaf-ts/integrations`
-- `@decaf-ts/integrations/keycloak`
-- `@decaf-ts/integrations/kibana`
-- `@decaf-ts/integrations/nest`
-- `@decaf-ts/integrations/nest/pino`
-- `@decaf-ts/integrations/namespaces`
-- `@decaf-ts/integrations/feature-flags`
-- `@decaf-ts/integrations/redis`
-- `@decaf-ts/integrations/erpnext`
-- `@decaf-ts/integrations/sftp`
-- `@decaf-ts/integrations/comms` (+ `comms/{email,gmail,slack,teams,telegram}`)
-- `@decaf-ts/integrations/devops` (+ `devops/{github,gitlab}`)
-- `@decaf-ts/integrations/io` (+ `io/{airtable,google-sheets,graphql,spreadsheet}`)
-- `@decaf-ts/integrations/shared/http`
-- `@decaf-ts/integrations/loader`
-- `@decaf-ts/integrations/plugins`
-- `@decaf-ts/integrations/plugins/sdk`
-- `@decaf-ts/integrations/plugins/cli`
-- `@decaf-ts/integrations/plugins/kibana`
-- `@decaf-ts/integrations/plugins/superset`
+Published subpaths in `package.json` (every `src/**/index.ts` barrel is exported):
+
+- `@decaf-ts/integrations` (root: shared `utils`/`timeout`, plus `namespaces`, `feature-flags`, `process`, `fs`, `jobs`, `pty`, `sandbox`, `mcp`, `lsp`, `web`, `secrets/credentials`, `knowledge`)
+- Platform/services: `keycloak` (+ `keycloak/services`), `kibana` (+ `kibana/builders`, `kibana/services`), `nest`, `nest/pino`, `namespaces` (+ `namespaces/models`, `namespaces/rls`, `namespaces/services`), `feature-flags` (+ `feature-flags/readers`), `loader`, `docker`, `redis`, `erpnext` (+ `erpnext/models`, `erpnext/payments`, `erpnext/services`), `shared/http`, `sftp` (+ `sftp/core`, `sftp/aws`, `sftp/ssh2`), `calendar` (+ `calendar/google-calendar`), `jobs`, `process`, `pty`, `sandbox`, `mcp`, `lsp`
+- Communication: `comms` (+ `email`, `gmail`, `slack`, `teams`, `telegram`, `discord`, `whatsapp`, `outlook`, `imap`)
+- DevOps: `devops` (+ `github`, `gitlab`, `totp`, `ssh`, `git`)
+- IO: `io` (+ `airtable`, `google-sheets`, `graphql`, `spreadsheet`, `microsoft-excel`, `confluence`, `jira`, `google-docs`, `microsoft-sharepoint`)
+- Filesystem: `fs` (+ `fs/patch`, `fs/search`)
+- Storage & secrets: `blob` (+ `blob/core`, `blob/s3`, `blob/azure`, `blob/gcp`, `blob/local`, `blob/memory`), `secrets` (+ `secrets/core`, `secrets/credentials`, `secrets/fs`, `secrets/model`, `secrets/aws`, `secrets/azure`, `secrets/gcp`, `secrets/onepassword` — historical alias `oneppassword` — `secrets/vault`, `secrets/kubernetes`)
+- Plugins: `plugins` (+ `kibana`, `superset`, `sdk` (+ `sdk/kinds`, `sdk/shared`, `sdk/testing`), `cli`)
+- Other: `browser`, `cache`, `web` (+ `web/providers`), `a2a`, `knowledge`, `compression`, `triggers` (+ `file`, `ical`, `rss`), `user-requests`
+
+> `ModelSecretService` and `FsSecretService` are re-exported by `./secrets` and
+> are also published as their own subpaths (`./secrets/model`, `./secrets/fs`,
+> alongside `./secrets/core` and `./secrets/credentials`). `SmtpClient` is
+> exported by `comms/email`; there is no `./smtp` export. There is no IPFS blob
+> backend in the current module.
 
 ## Included Modules
 
@@ -31,12 +28,13 @@
 - Kibana provisioning helpers for spaces, data views, dashboards, and realm-specific access control, including a fluent `KibanaIndexBuilder` (Builder Pattern) for constructing index pattern configurations with exact match, prefix/glob, and logger-generated matching modes.
 - Nest-style JWT helpers for extracting Keycloak roles, namespace scopes, and user context from access tokens, plus the `namespace(...)` model decorator for auth-scoped metadata.
 - `@decaf-ts/integrations/nest/pino` exposes `NestLoggerAdapter` and `toNestLoggerService`, which adapt a decaf `Logger` to the Nest `LoggerService` contract so `for-nest`'s `NestBootstraper.enableLogger()` can opt back into decaf logging without a second backend.
-- Org-based authorization scaffolds for tenants, org units, principals, roles, permissions, grants, effective permissions, storage bindings, and authorization payload filters.
+- Org-based authorization scaffolds for tenants, org units, principals, roles, permissions, grants, effective permissions, storage bindings, and authorization payload filters. Services are split per aggregate under `src/namespaces/services/` and published via `./namespaces` or the dedicated `./namespaces/models`, `./namespaces/rls`, and `./namespaces/services` subpaths; the legacy `org-based-authorization-system.services` module is a deprecated compatibility re-export shim.
 - Feature-flag models, readers, services, decorators, and environment helpers, including the engine-capability-derived `EngineCapabilityFeatureFlagService` (see [Feature flags](#feature-flags)).
 - Dynamic object-loading helpers for models, adapters, repositories, services, controllers, environment objects, and Angular components.
 - Redis (and Redis-compatible, e.g. DragonflyDB) persistence adapter: `RedisAdapter`, query statement/paginator, pub/sub event dispatch, and a `RedisContextLock` backing `@transactional()`.
 - ERPNext v15 persistence adapter: `ERPNextAdapter` over the Frappe REST resource API, seed doctype models (e.g. `ERPNextCustomer`), `ERPNextRepository` via `Repository.forModel(...)`, model services, and config-injectable recurring-capable payment providers (Stripe, SIBS+MBWAY, GoCardless, Bizum) — see [ERPNext adapter](#erpnext-adapter).
 - SFTP client helpers for list/download/delete over an SSH connection (used by the `core.devops.ftp` graph node).
+- Filesystem search (`./fs/search`): `RipgrepSearch`/`createRipgrepSearch` glob and grep backed by ripgrep, with no vendored executable and no host `PATH` fallback — the pinned release is downloaded on demand, SHA-256 verified, and cached; see [Filesystem search and ripgrep binary](#filesystem-search-and-ripgrep-binary).
 - Generic plugin authoring SDK (`./plugins/sdk`: decorator-scanning `definePlugin`/`defineBundle`, contribution models/catalog, in-memory test utilities, and `BundledSkillProvider`) and the v2 plugin scaffolder (`./plugins/cli`: `planScaffold`/`scaffoldPlugin`/`runCli`, pinned GitHub template with SHA-256 integrity, cache, and offline embedded fallback) — the `create-decaf-plugin`/`decaf-plugin` bins ship here; the former root `create-decaf-plugin` package is retired. See [Plugin authoring SDK and scaffolder](#plugin-authoring-sdk-and-scaffolder).
 - BI dashboard embed plugins (Kibana + Superset) with a shared DOM-free `DashboardEmbedPlugin` contract. The Kibana plugin is generated source + installer; the Superset plugin is a patch-and-build strategy that modifies Superset's internal embedded frontend and SDK source. Both expose the exact same API and are org-agnostic (no space switching).
 - Namespaced credential management: `Credential` model + `CredentialService` storing secret values encrypted at rest via the model-backed `ModelSecretService`, plus the namespace RLS template/bootstrap (`RlsBootstrapService`, `runAsPrincipal`) — see [Credentials and namespace RLS](#credentials-and-namespace-rls).
@@ -303,10 +301,14 @@ import {
   CompositeFeatureFlagProvider,
   EnvironmentFeatureFlagProvider,
   FeatureFlagRuntime,
+  FeatureFlagService,
   RepositoryFeatureFlagProvider,
   featureFlag,
   featureFlagBootFilter,
 } from "@decaf-ts/integrations/feature-flags";
+
+const flagService = new FeatureFlagService();
+await flagService.initialize();
 
 await FeatureFlagRuntime.configure({
   provider: new CompositeFeatureFlagProvider([
@@ -390,7 +392,7 @@ const { host, password } = await infra.retrieve("smtp/relay");
 
 ## SMTP email delivery
 
-`@decaf-ts/integrations/comms/email` exports `SmtpClient` (also via the `./smtp` subpath). `SmtpClient` delegates the SMTP protocol to the optional **`nodemailer`** peer (the same library n8n uses) instead of hand-rolling the wire protocol, while keeping the same `connect`/`send`/`close` surface over a pre-built raw MIME message:
+`@decaf-ts/integrations/comms/email` exports `SmtpClient`. `SmtpClient` delegates the SMTP protocol to the optional **`nodemailer`** peer (the same library n8n uses) instead of hand-rolling the wire protocol, while keeping the same `connect`/`send`/`close` surface over a pre-built raw MIME message:
 
 - `secure: true` opens an implicit-TLS socket from the first byte (default port `465`); `secure: false` (default) connects in plaintext and upgrades via STARTTLS (default port `587`).
 - Fail-closed plaintext AUTH: with credentials configured, the session must be encrypted before `AUTH LOGIN` is attempted; `allowPlaintextAuth` is the explicit opt-out for servers that cannot offer TLS.
@@ -412,6 +414,29 @@ await client.close();
 ```
 
 `EmailService` is a plain undecorated class: construct it directly and boot it with an explicit configuration object (see [Constructing and booting services](#constructing-and-booting-services)). `EmailService` resolution is fail-closed on plaintext AUTH: after merging the explicit config over the `comms.email` environment slice, `initialize()` defaults an unresolved `allowPlaintextAuth` to `false`, so credentials are only sent over a TLS-protected session unless the effective config explicitly opts in — an environment-only `allowPlaintextAuth: true` no longer reaches a boot whose explicit config omits the key (for the fully environment-free node path, see [Hermetic boot for node consumers](#hermetic-boot-for-node-consumers)).
+
+## Filesystem search and ripgrep binary
+
+`@decaf-ts/integrations/fs/search` exports `RipgrepSearch`/`createRipgrepSearch` (bounded glob and grep over ripgrep), `ensureRipgrepBinary`, `resolveRipgrepBinary`, `ripgrepCachePath`, `RIPGREP_VERSION`/`RIPGREP_RELEASES`, and the typed `Search*Error` classes. `./fs` and `./fs/patch` are also published subpaths.
+
+The package no longer ships a vendored ripgrep executable, and the search module **never** falls back to a host-installed `rg` from `PATH`. Resolution order is:
+
+1. **Explicit override** — `binaryPath` option, `DECAF_RIPGREP_BINARY`, or `HARNESS_RIPGREP_BINARY`. Overrides are trusted configuration and are not checksum-verified; a missing path fails with `SearchBinaryMissingError`.
+2. **Packaged candidate** — `assets/ripgrep/<platform>-<arch>/<rg|rg.exe>`, re-verified against the pinned executable SHA-256 when the platform is pinned.
+3. **Cache** — `<cacheRoot>/decaf-ts/ripgrep/<version>/<platform>-<arch>/<rg|rg.exe>`, re-verified against the pinned executable SHA-256. A tampered cache fails closed (or is replaced by a verified download when `ensureRipgrepBinary()` is used and download is enabled).
+4. **On-demand download** — the pinned official release (currently ripgrep 15.2.0 for `linux-x64`), verified by archive and executable SHA-256, extracted with strict tar checks, and written atomically to the cache (`0o755`).
+
+`<cacheRoot>` resolves in order: `cacheDir` option → `DECAF_RIPGREP_CACHE_DIR` → `XDG_CACHE_HOME` (or `LOCALAPPDATA` on Windows) → `~/.cache`. `DECAF_RIPGREP_DOWNLOAD=0` (or `download: false`) disables network fetching; when no local binary exists, or when the platform has no pinned release, resolution fails closed with `SearchBinaryMissingError` (`SEARCH_BINARY_MISSING`).
+
+Download hardening: HTTPS only, GitHub host allowlist on initial and redirect URLs (at most 5 redirects), 32 MiB archive cap, 64 MiB bounded gunzip, 60 s total deadline, strict tar header-checksum/octal-size/exact-path validation, `timingSafeEqual` SHA-256 comparison, and atomic temp-file + rename cache writes. See [`src/assets/ripgrep/README.md`](./src/assets/ripgrep/README.md) for the pinned version, checksums, cache paths, override semantics, and license.
+
+```ts
+import { RipgrepSearch } from "@decaf-ts/integrations/fs/search";
+
+const search = new RipgrepSearch({ timeoutMs: 10_000 });
+const glob = await search.glob({ pattern: "**/*.ts", path: "src" });
+const grep = await search.grep({ pattern: "SearchBinaryMissingError", path: "src" });
+```
 
 ## Constructing and booting services
 
@@ -453,17 +478,40 @@ const email = await bootWithoutEnvironment(new EmailService(), {
 
 All 13 as-graph node kinds that boot integrations services (comms, devops, io, and storage/blob) boot through this helper — use it for any node-side or automated boot where Environment-derived configuration must not leak into the explicit boot config. Plain `.boot(config)` remains correct for application code that wants the environment merge.
 
+## Optional provider SDK loading
+
+Optional provider SDKs are imported dynamically on first use rather than at module load, so importing the package root or a subpath does not load SDKs for providers you do not use:
+
+- `axios` is loaded through `loadAxios()` from `@decaf-ts/integrations/shared/http` by `HttpApiService`, Keycloak services, Kibana services, and `TeamsService`.
+- `frappe-js-sdk` loads inside the ERPNext client; `form-data` loads in the Kibana dashboard export; `redis` loads in the Redis transport/context lock/indexes; `ssh2`, `imapflow`, and `nodemailer` load in their respective providers.
+- AWS/Azure/GCS blob SDKs and AWS/Azure/GCP/Kubernetes secret SDKs load when the provider is initialized or first used. `@nestjs/common` is imported type-only by the Nest logger adapter.
+
+Intentionally static imports: `redis/adapter.ts` (`createClient`, required by the synchronous `RedisAdapter.getClient()` contract), `cron-parser` (synchronous cron validation), and `reflect-metadata` (decorator metadata load-order side effect).
+
 ## Optional peer dependencies
 
-Optional peers are declared in `peerDependenciesMeta`; each is also a dev dependency:
+Optional peers are declared in `peerDependenciesMeta` and resolved lazily on first
+use; install only the packages for the providers/backends you use. Each is also a
+dev dependency.
 
-| Peer | Needed for |
-|:-----|:-----------|
-| `@kubernetes/client-node` (`^2.0.2`) | Native Kubernetes Secrets backend (`KubernetesSecretService`). Install: `npm i @kubernetes/client-node`. |
-| `nodemailer` (`>=7.0.0`) | SMTP delivery (`SmtpClient`, `EmailService` SMTP path). Install: `npm i nodemailer`. |
-| `pg` (`>=8.0.0`) | Namespace RLS / credential / model-secret integration tests and applications driving the RLS bootstrap against Postgres. Install: `npm i pg`. |
-| `frappe-js-sdk` (`^1.14.1`) | ERPNext adapter (`ERPNextClient` Frappe REST transport). Install: `npm i frappe-js-sdk`. |
-| `stripe` (`^18.0.0`) | ERPNext Stripe payment provider (`StripePaymentProvider`). Install: `npm i stripe`. |
+| Peer group | Packages | Needed for |
+|:-----------|:---------|:-----------|
+| Kubernetes | `@kubernetes/client-node` (`^2.0.2`) | `KubernetesSecretService` |
+| Email | `nodemailer` (`^10.1.7`), `imapflow` (`^1.7.1`) | SMTP delivery (`SmtpClient`, `EmailService` SMTP path) and IMAP mailbox access (`comms/imap`, `EmailService` inbox) |
+| ERPNext | `frappe-js-sdk` (`^1.14.1`), `stripe` (`^18.0.0`) | ERPNext REST transport and the Stripe payment provider |
+| Redis | `redis` (`^6.3.0`) | Redis/Dragonfly persistence adapter |
+| AWS | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@aws-sdk/client-secrets-manager` | S3-compatible blob store and AWS Secrets Manager |
+| Azure | `@azure/identity`, `@azure/keyvault-secrets`, `@azure/storage-blob` | Azure Key Vault secrets and Azure Blob storage |
+| Google Cloud | `@google-cloud/secret-manager`, `@google-cloud/storage`, `@grpc/grpc-js` | Google Secret Manager and GCS blob storage |
+| NestJS | `@nestjs/common`, `@decaf-ts/for-nest` | Nest auth module/integration helpers |
+| HTTP & forms | `axios`, `form-data` | HTTP-based service transport and multipart uploads |
+| SFTP/SSH | `ssh2` | SFTP helpers and SSH devops |
+| Scheduling | `cron-parser` | Cron trigger parsing |
+| Metadata | `reflect-metadata` | Decorator metadata in consumer runtimes |
+
+`pg` is not declared in `peerDependenciesMeta`; install it (`npm i pg`) in
+applications or integration tests that drive `RlsBootstrapService` / the
+namespace RLS migration against Postgres.
 
 ## Integration-test infrastructure
 
@@ -473,7 +521,7 @@ Optional peers are declared in `peerDependenciesMeta`; each is also a dev depend
 - `docker/postgres-compose.yml` — `postgres:16` on host port `55435`, db `decaf_integration`, user `decaf` (RLS matrix, credential, and model-secret ITs; override the connection string with `DECAF_PG_URL`, default `postgresql://decaf:decaf-integration@localhost:55435/decaf_integration`).
 - `docker/mailpit-compose.yml` — Mailpit SMTP sink on `1025` (HTTP API/UI on `8025`), accepting any AUTH including plaintext so the SMTP credential path is exercisable locally (Email ITs).
 - `docker/azure-blob-compose.yml` — Azurite Blob Storage emulator on `localhost:10000` (Azure Blob integration tests).
-- `docker/erpnext-compose.yml` — ERPNext v15 stack on `localhost:8181` (ERPNext adapter live ITs). Standalone and opt-in: it is not booted by `prepare-it-tests` — see [ERPNext adapter](#erpnext-adapter) and `workdocs/services/erpnext-live-tests.md`.
+- `docker/erpnext-compose.yml` — ERPNext v15 stack on `localhost:8181` (ERPNext adapter live ITs). `prepare-it-tests` also runs `prepare-it-tests:erpnext`; the stack can be booted standalone with `npm run prepare-it-tests:erpnext`, while live tests remain opt-in via `DECAF_ERPNEXT_IT=1` — see [ERPNext adapter](#erpnext-adapter) and `workdocs/services/erpnext-live-tests.md`.
 
 Kubernetes secret integration tests are opt-in because they need a live cluster. Start minikube, point `KUBECONFIG` at it, and run the suite explicitly:
 
@@ -486,8 +534,66 @@ The suite creates a disposable namespace, exercises the full CRUD contract, and 
 
 Run the integration tests with `npm run test:integration`.
 
+## Service guides
+
+- [Keycloak services](./workdocs/services/keycloak.md)
+- [Kibana services](./workdocs/services/kibana.md)
+- [Nest integration helpers](./workdocs/services/nest.md)
+- [Docker Compose service](./workdocs/services/docker-compose.md)
+- [Secret services](./workdocs/services/secrets.md)
+- [Feature flags](./workdocs/services/feature-flags.md)
+- [ERPNext live tests](./workdocs/services/erpnext-live-tests.md)
+
+## Compatibility notes (SAA-5421)
+
+- **Vendored ripgrep binary removed.** The 5.4 MB `src/assets/ripgrep/linux-x64/rg` executable is no longer tracked. Search resolves an explicit override, a verified packaged/cached binary, or downloads the pinned ripgrep 15.2.0 release on demand. Platforms without a pinned release or installation with `DECAF_RIPGREP_DOWNLOAD=0` fail closed with `SearchBinaryMissingError` (`SEARCH_BINARY_MISSING`); set `DECAF_RIPGREP_BINARY` (or `HARNESS_RIPGREP_BINARY`) to supply a binary, and there is no host `PATH` fallback.
+- **Namespaces deep path deprecated.** Import from `@decaf-ts/integrations/namespaces` or `@decaf-ts/integrations/namespaces/services` (or `./namespaces/models`, `./namespaces/rls`). `src/namespaces/org-based-authorization-system.services.ts` remains only as a compatibility re-export shim and is not in the `package.json` exports map.
+- **Additional subpath exports.** Twenty-nine barrels gained published subpaths (for example `./fs`, `./fs/search`, `./namespaces/services`, `./secrets/model`, `./blob/core`, `./keycloak/services`, `./kibana/services`); no existing export was removed and the `./secrets/oneppassword` alias is preserved alongside `./secrets/onepassword`.
+- **Optional provider SDKs load lazily.** No runtime API changed, but missing optional peers are reported at first use rather than at import time; install the peers for the providers you actually use.
+
+## FAQ and known issues
+
+- **Which import path should I use for `ModelSecretService` or `FsSecretService`?**
+  Use `@decaf-ts/integrations/secrets` or the dedicated `./secrets/model` and
+  `./secrets/fs` subpaths (both are published in `package.json`; `./secrets/core`
+  and `./secrets/credentials` are published too).
+- **Why does filesystem search fail with `SEARCH_BINARY_MISSING`?** No packaged
+  or verified cached ripgrep exists and either the platform has no pinned release
+  or downloads are disabled (`DECAF_RIPGREP_DOWNLOAD=0`). Install a matching
+  packaged binary, point `DECAF_RIPGREP_BINARY`/`HARNESS_RIPGREP_BINARY` at an
+  executable, or enable download for a pinned platform. The search module never
+  falls back to a host-installed `rg`, and cached executables are re-verified
+  against the pinned SHA-256 before use.
+- **Which namespaces import path should I use?** Use
+  `@decaf-ts/integrations/namespaces` or the dedicated
+  `@decaf-ts/integrations/namespaces/{models,rls,services}` subpaths. The old
+  deep `org-based-authorization-system.services` module is a deprecated
+  compatibility re-export shim and is not a published subpath.
+- **Which blob providers exist?** `local`, `memory`, `s3`, `minio`, `r2`,
+  `azure-blob`, and `gcs`. There is no IPFS blob provider in this module.
+- **Where is `SmtpClient` exported?** From `@decaf-ts/integrations/comms/email`;
+  there is no `@decaf-ts/integrations/smtp` subpath.
+- **Why didn't my service see my config?** Services are plain classes: construct
+  and `await instance.boot(config)` (or `initialize(config)`) before use. Plain
+  `boot` merges the matching Environment slice under the explicit config; use
+  `bootWithoutEnvironment(service, config)` from `shared/http` for hermetic
+  graph-node boots.
+- **Why does `RlsBootstrapService.apply()` throw `RlsFunctionOwnerError`?** The
+  executor role must be `SUPERUSER` or `BYPASSRLS`; `apply()` fails closed before
+  any DDL otherwise. Apply `sql/001_constraints.sql` and `sql/004_credentials.sql`
+  before the generated `sql/002_rls.sql` template.
+- **Why did a blob call fail before `initialize()`?** `BlobStoreFactory.create`
+  returns an uninitialized service; call `await service.initialize(config)` (and
+  for Azure emulators, create the container first).
+- **Can I use `@decaf-ts/integrations/nest` with a real IdP?** Yes; the handler
+  verifies the token through the injected Decaf `JwtService`. `KeycloakAuthHandler`
+  extracts roles/identity; use `KeycloakNamespaceAuthHandler` for namespace scopes.
+- **Which peer packages are required?** Only those for the provider you import;
+  see [Optional peer dependencies](#optional-peer-dependencies). Optional SDKs
+  load lazily on first use, so missing peers surface when the provider is used.
+
 ## Notes
 
-- Each subpath can be imported independently.
-- Peer dependencies are marked optional so consumers only install what they actually use.
+- Each subpath can be imported independently; every `src/**/index.ts` barrel is published in `package.json` `exports`.
+- Peer dependencies are marked optional and loaded lazily so consumers only install what they actually use.
 - The package is intended to be consumed from the Decaf workspace, but it is self-contained at the source level.

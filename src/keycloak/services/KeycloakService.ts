@@ -10,7 +10,8 @@ import type {
   KeycloakSetupConfig,
   KeycloakUser,
 } from "../types";
-import Axios, { AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import * as https from "node:https";
 
 import { KeycloakRealmService } from "./KeycloakRealmService";
@@ -88,7 +89,7 @@ export class KeycloakService extends ClientBasedService<
     this.authService = new KeycloakAuthService();
     await this.authService.initialize(runtimeConfig, ...ctxArgs);
 
-    const client = this.createHttpClient(runtimeConfig);
+    const client = await this.createHttpClient(runtimeConfig);
     this._client = client;
     log.debug(
       `Keycloak Service initialized with config: ${JSON.stringify(config)}`
@@ -389,7 +390,8 @@ export class KeycloakService extends ClientBasedService<
     await this.realmService.removeRealm(realmName, ...ctxArgs);
   }
 
-  private createHttpClient(config: KeycloakSetupConfig): AxiosInstance {
+  private async createHttpClient(config: KeycloakSetupConfig): Promise<AxiosInstance> {
+    const Axios = await loadAxios();
     return Axios.create({
       baseURL: `${config.protocol}://${config.host}`,
       headers: { "Content-Type": "application/json" },

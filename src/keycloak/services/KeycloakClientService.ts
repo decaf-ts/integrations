@@ -12,7 +12,8 @@ import type {
   KeycloakSetupConfig,
   KeycloakUser,
 } from "../types";
-import Axios, { AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import * as https from "node:https";
 import { resolveKeycloakIsProduction } from "./runtime";
 
@@ -28,7 +29,7 @@ export class KeycloakClientService extends ClientBasedService<
     ).for(this.initialize);
     const config = ctxArgs[0] as KeycloakSetupConfig;
     this._config = config;
-    const client = this.createHttpClient(config);
+    const client = await this.createHttpClient(config);
     this._client = client;
     return { config, client };
   }
@@ -151,7 +152,8 @@ export class KeycloakClientService extends ClientBasedService<
     }
   }
 
-  private createHttpClient(config: KeycloakSetupConfig): AxiosInstance {
+  private async createHttpClient(config: KeycloakSetupConfig): Promise<AxiosInstance> {
+    const Axios = await loadAxios();
     return Axios.create({
       baseURL: `${config.protocol}://${config.host}`,
       headers: { "Content-Type": "application/json" },

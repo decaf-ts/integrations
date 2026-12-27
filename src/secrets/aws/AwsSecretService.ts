@@ -1,15 +1,9 @@
-import {
+import type {
   SecretsManagerClient,
-  CreateSecretCommand,
-  GetSecretValueCommand,
   GetSecretValueCommandInput,
-  PutSecretValueCommand,
   PutSecretValueCommandInput,
-  DeleteSecretCommand,
   DeleteSecretCommandInput,
-  ListSecretsCommand,
   ListSecretsCommandInput,
-  DescribeSecretCommand,
   DescribeSecretCommandInput,
 } from "@aws-sdk/client-secrets-manager";
 import {
@@ -55,6 +49,18 @@ export class AwsSecretService extends ClientBasedSecretService<
     super();
   }
 
+  private aws?: Promise<typeof import("@aws-sdk/client-secrets-manager")>;
+
+  private loadAws(): Promise<
+    typeof import("@aws-sdk/client-secrets-manager")
+  > {
+    this.aws ??= import("@aws-sdk/client-secrets-manager").catch((error) => {
+      this.aws = undefined;
+      throw error;
+    });
+    return this.aws;
+  }
+
   get provider(): SecretProvider {
     return "aws-secrets-manager";
   }
@@ -86,6 +92,7 @@ export class AwsSecretService extends ClientBasedSecretService<
       this.initialize
     );
     const config = this.getConfigFromArgs<AwsSecretServiceConfig>(...args);
+    const { SecretsManagerClient } = await this.loadAws();
     const client = new SecretsManagerClient({
       region: config.region,
       credentials: config.credentials,
@@ -115,6 +122,7 @@ export class AwsSecretService extends ClientBasedSecretService<
     const normalizedName = normalizeSecretName(name);
     const serialized = serializeSecretPayload(value);
     const secretString = JSON.stringify(serialized);
+    const { CreateSecretCommand, PutSecretValueCommand } = await this.loadAws();
 
     try {
       await this.client.send(
@@ -186,6 +194,7 @@ export class AwsSecretService extends ClientBasedSecretService<
 
     let payload: SerializedSecretPayload;
     try {
+      const { GetSecretValueCommand } = await this.loadAws();
       const response = await this.client.send(new GetSecretValueCommand(input));
       if (response.SecretString !== undefined) {
         payload = JSON.parse(response.SecretString) as SerializedSecretPayload;
@@ -232,6 +241,7 @@ export class AwsSecretService extends ClientBasedSecretService<
     };
 
     try {
+      const { DeleteSecretCommand } = await this.loadAws();
       await this.client.send(new DeleteSecretCommand(input));
     } catch (error) {
       throw this.parseError(error as Error);
@@ -267,6 +277,7 @@ export class AwsSecretService extends ClientBasedSecretService<
     };
 
     try {
+      const { DescribeSecretCommand } = await this.loadAws();
       await this.client.send(new DescribeSecretCommand(input));
       return true;
     } catch (error) {
@@ -300,6 +311,7 @@ export class AwsSecretService extends ClientBasedSecretService<
       };
 
       try {
+        const { ListSecretsCommand } = await this.loadAws();
         const response = await this.client.send(new ListSecretsCommand(input));
         nextToken = response.NextToken;
 
@@ -368,6 +380,7 @@ export class AwsSecretService extends ClientBasedSecretService<
     };
 
     try {
+      const { DescribeSecretCommand } = await this.loadAws();
       const response = await this.client.send(new DescribeSecretCommand(input));
 
       if (!response.Name) {

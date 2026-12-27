@@ -8,7 +8,6 @@ import {
 } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import type { Constructor } from "@decaf-ts/decoration";
-import { WatchError } from "redis";
 import type { RedisClientType } from "redis";
 import { createHash } from "node:crypto";
 import { ConflictError } from "@decaf-ts/db-decorators";
@@ -441,6 +440,7 @@ export class RedisIndexes {
       await multi.exec();
       return true;
     } catch (error) {
+      const { WatchError } = await import("redis");
       if (error instanceof WatchError) return false;
       throw error;
     } finally {

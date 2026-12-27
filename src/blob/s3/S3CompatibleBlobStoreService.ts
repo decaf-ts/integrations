@@ -7,18 +7,7 @@
  * explicitly (no injectable registration, no `Service.boot` auto-boot), and
  * each extends this base directly instead of stacking on top of one another.
  */
-import {
-  CopyObjectCommand,
-  CreateBucketCommand,
-  DeleteObjectCommand,
-  GetObjectCommand,
-  HeadObjectCommand,
-  ListObjectsV2Command,
-  PutObjectCommand,
-  S3Client,
-  type S3ClientConfig,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { S3Client, S3ClientConfig } from "@aws-sdk/client-s3";
 import {
   AuthorizationError,
   type ContextualArgs,
@@ -64,6 +53,39 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
   S3Client,
   S3BlobStoreServiceConfig
 > {
+  private s3?: Promise<typeof import("@aws-sdk/client-s3")>;
+  private presigner?: Promise<typeof import("@aws-sdk/s3-request-presigner")>;
+
+  /**
+   * @description Lazily imports and memoizes the AWS S3 SDK module
+   * @summary Reuses one in-flight or resolved import promise and clears it on
+   * failure so a later call retries the import.
+   * @return {Promise<typeof import("@aws-sdk/client-s3")>} The AWS S3 SDK module namespace
+   */
+  private loadS3(): Promise<typeof import("@aws-sdk/client-s3")> {
+    this.s3 ??= import("@aws-sdk/client-s3").catch((error) => {
+      this.s3 = undefined;
+      throw error;
+    });
+    return this.s3;
+  }
+
+  /**
+   * @description Lazily imports and memoizes the S3 request presigner module
+   * @summary Reuses one in-flight or resolved import promise and clears it on
+   * failure so a later call retries the import.
+   * @return {Promise<typeof import("@aws-sdk/s3-request-presigner")>} The S3 request presigner module namespace
+   */
+  private loadPresigner(): Promise<
+    typeof import("@aws-sdk/s3-request-presigner")
+  > {
+    this.presigner ??= import("@aws-sdk/s3-request-presigner").catch((error) => {
+      this.presigner = undefined;
+      throw error;
+    });
+    return this.presigner;
+  }
+
   /**
    * @description Initializes the S3 client from config or environment
    * @summary Resolves the config via `getConfigFromArgs` (explicit config,
@@ -72,9 +94,9 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
    * `blob-minio`/`blob-r2` provider next to `blob-s3`), returns
    * `skipInitialization()` so the context-bearing boot does not throw; an
    * explicit `initialize()` with no resolvable config still throws a
-   * `ValidationError`. Requires a `bucket`, builds the `S3Client` (with
-   * optional static credentials), stores config and client, and optionally
-   * creates the bucket when `autoCreateBucket` is set.
+   * `ValidationError`. Requires a `bucket`, lazily loads the AWS S3 SDK to
+   * build the `S3Client` (with optional static credentials), stores config and
+   * client, and optionally creates the bucket when `autoCreateBucket` is set.
    * @param {...ContextualArgs<any>} args - An optional `S3BlobStoreServiceConfig`, optionally followed by a decaf `Context`
    * @return {Promise<{config: S3BlobStoreServiceConfig, client: S3Client}>} The resolved config and the constructed `S3Client`
    * @throws {InternalError} When a resolved config has no `bucket`
@@ -111,6 +133,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
       };
     }
 
+    const { S3Client } = await this.loadS3();
     const client = new S3Client(clientConfig);
     this._config = config;
     this._client = client;
@@ -149,6 +172,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     }
 
     try {
+      const { PutObjectCommand } = await this.loadS3();
       const response = await this.client.send(
         new PutObjectCommand({
           Bucket: this.config.bucket,
@@ -188,6 +212,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     const objectKey = this.physicalKey(key);
 
     try {
+      const { GetObjectCommand } = await this.loadS3();
       const response = await this.client.send(
         new GetObjectCommand({
           Bucket: this.config.bucket,
@@ -245,6 +270,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     log.verbose(`Statting blob ${key}`);
     const objectKey = this.physicalKey(key);
     try {
+      const { HeadObjectCommand } = await this.loadS3();
       const response = await this.client.send(
         new HeadObjectCommand({
           Bucket: this.config.bucket,
@@ -271,6 +297,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     log.verbose(`Deleting blob ${key}`);
     const objectKey = this.physicalKey(key);
     try {
+      const { DeleteObjectCommand } = await this.loadS3();
       await this.client.send(
         new DeleteObjectCommand({
           Bucket: this.config.bucket,
@@ -293,6 +320,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     const from = this.physicalKey(fromKey);
     const to = this.physicalKey(toKey);
     try {
+      const { CopyObjectCommand } = await this.loadS3();
       const response = await this.client.send(
         new CopyObjectCommand({
           Bucket: this.config.bucket,
@@ -330,6 +358,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
       ? this.physicalKey(options.prefix)
       : this.config.prefix?.replace(/^\/+|\/+$/g, "") || undefined;
     try {
+      const { ListObjectsV2Command } = await this.loadS3();
       const response = await this.client.send(
         new ListObjectsV2Command({
           Bucket: this.config.bucket,
@@ -365,20 +394,22 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
     const operation = options.operation ?? "get";
     const expiresIn = options.expiresInSeconds ?? 300;
     try {
+      const sdk = await this.loadS3();
       const command =
         operation === "put"
-          ? new PutObjectCommand({
+          ? new sdk.PutObjectCommand({
               Bucket: this.config.bucket,
               Key: objectKey,
               ContentType: options.contentType,
               Metadata: options.metadata,
             })
-          : new GetObjectCommand({
+          : new sdk.GetObjectCommand({
               Bucket: this.config.bucket,
               Key: objectKey,
               ResponseContentDisposition: options.responseContentDisposition,
               ResponseContentType: options.responseContentType,
             });
+      const { getSignedUrl } = await this.loadPresigner();
       const url = await getSignedUrl(this.client, command, { expiresIn });
       return {
         url,
@@ -454,6 +485,7 @@ export abstract class S3CompatibleBlobStoreService extends BlobStoreService<
 
   private async ensureBucket(log: any): Promise<void> {
     try {
+      const { CreateBucketCommand } = await this.loadS3();
       await this.client.send(
         new CreateBucketCommand({ Bucket: this.config.bucket })
       );

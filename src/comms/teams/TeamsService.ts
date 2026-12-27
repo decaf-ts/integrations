@@ -10,7 +10,7 @@
  * errors via {@link httpError}.
  */
 import { InternalError } from "@decaf-ts/db-decorators";
-import Axios from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import { CommsEnvironment } from "../environment";
 import { envNumber, envString } from "../../shared/environmentValue";
 import {
@@ -169,6 +169,7 @@ export class TeamsService extends HttpApiService<TeamsServiceConfig> {
       throw new InternalError("Microsoft Teams requires a webhook URL");
     }
     try {
+      const Axios = await loadAxios();
       const response = await Axios.post(
         webhookUrl,
         {

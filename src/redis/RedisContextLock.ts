@@ -1,6 +1,6 @@
 import { Context, ContextLock } from "@decaf-ts/core";
 import { ConflictError } from "@decaf-ts/db-decorators";
-import { WatchError, type RedisClientType } from "redis";
+import type { RedisClientType } from "redis";
 import type { RedisAdapter } from "./adapter";
 import {
   redisIndexKey,
@@ -164,6 +164,7 @@ export class RedisContextLock<
       }
       await this.multi.exec();
     } catch (e: unknown) {
+      const { WatchError } = await import("redis");
       if (e instanceof WatchError)
         throw new ConflictError(
           "Redis transaction aborted: a watched record changed concurrently"

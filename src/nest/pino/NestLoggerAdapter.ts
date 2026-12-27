@@ -4,7 +4,7 @@
  * @summary Groups the `NestLoggerAdapter` and its detection/normalization helpers, which let a single decaf {@link Logger} be handed to Nest without creating a second backend. Lives in the integrations `nest/pino` module so the `@decaf-ts/for-nest` logger bootstrap stays decaf-logging-agnostic by default; opt in with `NestBootstraper.initialize(app).enableLogger(toNestLoggerService(decafLogger))`.
  * @memberOf module:integrations
  */
-import { LoggerService } from "@nestjs/common";
+import type { LoggerService } from "@nestjs/common";
 import { Logger, LogMeta } from "@decaf-ts/logging";
 
 type NestLevel = "info" | "error" | "warn" | "debug" | "verbose" | "fatal";

@@ -1,4 +1,4 @@
-import { FrappeApp } from "frappe-js-sdk";
+import type { FrappeApp } from "frappe-js-sdk";
 import {
   ERPNextDefaultApiPath,
   ERPNextDefaultPageLength,
@@ -68,7 +68,7 @@ export interface ERPNextListOptions {
  */
 export class ERPNextClient {
   private readonly transport?: ERPNextTransport;
-  private readonly app: FrappeApp;
+  private app?: FrappeApp;
   private readonly baseUrl: string;
   private readonly apiPath: string;
   private readonly loginPath: string;
@@ -92,16 +92,17 @@ export class ERPNextClient {
     this.timeout = config.timeout ?? ERPNextDefaultTimeout;
     this.pageLength = config.defaultPageLength ?? ERPNextDefaultPageLength;
     this.transport = config.transport;
-    this.app = this.createApp();
   }
 
   /**
    * @description Builds the Frappe SDK application instance
    * @summary Configures `frappe-js-sdk` with the resolved base URL, optional token
-   * authentication and the configured default headers.
-   * @return {FrappeApp} The configured Frappe SDK application
+   * authentication and the configured default headers. The SDK is imported
+   * lazily so merely constructing the client does not load it.
+   * @return {Promise<FrappeApp>} The configured Frappe SDK application
    */
-  private createApp(): FrappeApp {
+  private async createApp(): Promise<FrappeApp> {
+    const { FrappeApp } = await import("frappe-js-sdk");
     const token = this.usesTokenAuth
       ? {
           useToken: true,
@@ -115,6 +116,20 @@ export class ERPNextClient {
       "decaf-erpnext",
       this.config.headers
     );
+  }
+
+  /**
+   * @description Returns the cached Frappe SDK application, creating it on first use
+   * @summary Instantiates the SDK application through {@link ERPNextClient.createApp}
+   * on first access and memoizes it so subsequent SDK requests reuse the same
+   * client.
+   * @return {Promise<FrappeApp>} The configured Frappe SDK application
+   */
+  private async getApp(): Promise<FrappeApp> {
+    if (!this.app) {
+      this.app = await this.createApp();
+    }
+    return this.app;
   }
 
   /**
@@ -417,7 +432,8 @@ export class ERPNextClient {
   private async sdkRequest(
     request: ERPNextHttpRequest
   ): Promise<ERPNextHttpResponse> {
-    const response = await this.app.axios.request({
+    const app = await this.getApp();
+    const response = await app.axios.request({
       url: request.url,
       method: request.method,
       headers: request.headers,

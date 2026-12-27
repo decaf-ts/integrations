@@ -12,7 +12,7 @@ import {
   envString,
 } from "../../shared/environmentValue";
 import type { S3BlobStoreServiceConfig } from "../core/BlobTypes";
-import { S3Client } from "@aws-sdk/client-s3";
+import type { S3Client } from "@aws-sdk/client-s3";
 
 /**
  * @description AWS S3 blob store service

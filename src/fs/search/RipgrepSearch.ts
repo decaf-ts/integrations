@@ -7,7 +7,7 @@ import {
   runManagedProcess,
   type ProcessResult,
 } from "../../process";
-import { resolveRipgrepBinary } from "./binary";
+import { ensureRipgrepBinary } from "./binary";
 import { buildGlobCommand, buildGrepCommand } from "./commands";
 import { readIgnoreGlobs } from "./ignore";
 import {
@@ -116,6 +116,31 @@ function displayRoot(path: string | undefined): string {
   return path === undefined || path.trim().length === 0 ? "." : path;
 }
 
+/**
+ * @description Filesystem glob and grep search backed by a managed ripgrep process.
+ * @summary Validates search input, builds ripgrep arguments from `.gitignore`
+ * and `.ignore` files, runs ripgrep through `runManagedProcess` with timeout,
+ * output-cap, and cancellation enforcement, and returns normalized results.
+ * Unless an explicit `binaryPath` is configured, each execution resolves the
+ * binary through {@link ensureRipgrepBinary}, which may download and cache the
+ * verified pinned ripgrep release on first use. Never falls back to a
+ * host-installed `rg`. Returned paths are relative to the resolved working
+ * directory when inside it.
+ * @param {RipgrepSearchOptions} [options={}] Default binary path, working directory, timeout, output, and result-limit settings.
+ * @class RipgrepSearch
+ *
+ * @example
+ * ```typescript
+ * import { RipgrepSearch } from "@decaf-ts/integrations/fs/search";
+ *
+ * const search = new RipgrepSearch({ cwd: process.cwd() });
+ * const { paths } = await search.glob({ pattern: "*.ts" });
+ * const { matches } = await search.grep({
+ *   pattern: "TODO",
+ *   include: "*.ts",
+ * });
+ * ```
+ */
 export class RipgrepSearch {
   private readonly binaryPath?: string;
   private readonly defaultCwd?: string;
@@ -161,6 +186,25 @@ export class RipgrepSearch {
     );
   }
 
+  /**
+   * @description Runs a ripgrep-backed glob search and returns normalized paths.
+   * @summary Validates the pattern and optional path, respects `.gitignore` and
+   * `.ignore` unless `noIgnore` is set, and executes ripgrep with the effective
+   * timeout, grace period, output cap, and result limit. Exit code 1 (no
+   * matches) resolves to an empty result. Paths are deduplicated, sorted, and
+   * made workdir-relative when inside the working directory; `truncated`
+   * reports whether `maxResults` clipped the list.
+   * @param {GlobSearchInput} input Glob pattern and search filters.
+   * @param {SearchRunOptions} [options={}] Per-call working directory, abort signal, timeout, and limit overrides.
+   * @returns {Promise<GlobSearchResult>} Display root, sorted paths, total count before truncation, and truncation flag.
+   * @throws {SearchValidationError} When the pattern or path is invalid.
+   * @throws {SearchBinaryMissingError} When no verified ripgrep binary can be resolved.
+   * @throws {SearchTimeoutError} When ripgrep exceeds the configured timeout.
+   * @throws {SearchAbortedError} When the supplied abort signal cancels the run.
+   * @throws {SearchOutputOverflowError} When output exceeds `maxOutputBytes`.
+   * @throws {SearchInvalidPatternError} When ripgrep rejects the pattern or glob syntax.
+   * @throws {SearchExecutionError} For other ripgrep execution failures.
+   */
   async glob(
     input: GlobSearchInput,
     options: SearchRunOptions = {}
@@ -206,6 +250,26 @@ export class RipgrepSearch {
     };
   }
 
+  /**
+   * @description Runs a ripgrep-backed grep search and returns normalized matches.
+   * @summary Validates the pattern, optional path, and optional single positive
+   * include glob, respects `.gitignore` and `.ignore` unless `noIgnore` is set,
+   * and executes ripgrep with the effective timeout, grace period, output cap,
+   * and match/line limits. Exit code 1 (no matches) resolves to an empty
+   * result. Matches are sorted by path, line number, and text, made
+   * workdir-relative when inside the working directory, and each line is
+   * truncated to `maxLineBytes` with a marker when longer.
+   * @param {GrepSearchInput} input Regular expression and search filters.
+   * @param {SearchRunOptions} [options={}] Per-call working directory, abort signal, timeout, and limit overrides.
+   * @returns {Promise<GrepSearchResult>} Display root, sorted matches, total count before truncation, and truncation flag.
+   * @throws {SearchValidationError} When the pattern, path, or include glob is invalid.
+   * @throws {SearchBinaryMissingError} When no verified ripgrep binary can be resolved.
+   * @throws {SearchTimeoutError} When ripgrep exceeds the configured timeout.
+   * @throws {SearchAbortedError} When the supplied abort signal cancels the run.
+   * @throws {SearchOutputOverflowError} When output exceeds `maxOutputBytes`.
+   * @throws {SearchInvalidPatternError} When ripgrep rejects the pattern or glob syntax.
+   * @throws {SearchExecutionError} For other ripgrep execution failures, including malformed JSON output.
+   */
   async grep(
     input: GrepSearchInput,
     options: SearchRunOptions = {}
@@ -266,7 +330,7 @@ export class RipgrepSearch {
     cwd: string,
     options: SearchRunOptions
   ): Promise<ProcessResult> {
-    const binary = this.binaryPath ?? resolveRipgrepBinary({ cwd });
+    const binary = this.binaryPath ?? (await ensureRipgrepBinary({ cwd }));
     const timeoutMs = positiveInteger(
       options.timeoutMs,
       this.timeoutMs,
@@ -341,6 +405,22 @@ export class RipgrepSearch {
   }
 }
 
+/**
+ * @description Creates a {@link RipgrepSearch} instance from options.
+ * @summary Convenience factory equivalent to `new RipgrepSearch(options)`.
+ * @param {RipgrepSearchOptions} [options={}] Default binary path, working directory, timeout, output, and result-limit settings.
+ * @returns {RipgrepSearch} A configured ripgrep search instance.
+ * @function createRipgrepSearch
+ * @memberOf module:integrations
+ *
+ * @example
+ * ```typescript
+ * import { createRipgrepSearch } from "@decaf-ts/integrations/fs/search";
+ *
+ * const search = createRipgrepSearch({ maxMatches: 100 });
+ * const result = await search.grep({ pattern: "TODO" });
+ * ```
+ */
 export function createRipgrepSearch(
   options: RipgrepSearchOptions = {}
 ): RipgrepSearch {

@@ -7,7 +7,8 @@ import {
 import { ContextualArgs, MaybeContextualArg } from "@decaf-ts/core";
 import { ClientBasedService } from "@decaf-ts/core";
 import type { KibanaSetupConfig, KibanaUser } from "../types";
-import Axios, { AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import * as https from "node:https";
 import { resolveKibanaIsProduction } from "./runtime";
 
@@ -23,7 +24,7 @@ export class KibanaAuthService extends ClientBasedService<
     ).for(this.initialize);
     const config = ctxArgs[0] as KibanaSetupConfig;
     this._config = config;
-    const client = this.createHttpClient(config);
+    const client = await this.createHttpClient(config);
     this._client = client;
     return { config, client };
   }
@@ -126,7 +127,8 @@ export class KibanaAuthService extends ClientBasedService<
     return new InternalError(message);
   }
 
-  private createHttpClient(config: KibanaSetupConfig): AxiosInstance {
+  private async createHttpClient(config: KibanaSetupConfig): Promise<AxiosInstance> {
+    const Axios = await loadAxios();
     return Axios.create({
       baseURL: `${config.protocol}://${config.host}`,
       validateStatus: () => true,

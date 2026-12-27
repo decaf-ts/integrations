@@ -1,4 +1,5 @@
 import { RipgrepSearch } from "../../../../src/fs/search";
+import { installTestRipgrepBinary } from "./binary.fixture";
 import { makeTempDir, removeFixture, writeFixture } from "./fixture";
 
 describe("RipgrepSearch ignore rules", () => {
@@ -6,8 +7,10 @@ describe("RipgrepSearch ignore rules", () => {
   let search: RipgrepSearch;
   let vcsRoot: string;
   let vcsSearch: RipgrepSearch;
+  let restoreBinary: () => void;
 
   beforeAll(async () => {
+    restoreBinary = installTestRipgrepBinary();
     root = await makeTempDir("rg-ignore-");
     await writeFixture(root, {
       "keep.ts": "needle keep\n",
@@ -31,6 +34,7 @@ describe("RipgrepSearch ignore rules", () => {
   });
 
   afterAll(async () => {
+    if (restoreBinary) restoreBinary();
     if (root) await removeFixture(root);
     if (vcsRoot) await removeFixture(vcsRoot);
   });

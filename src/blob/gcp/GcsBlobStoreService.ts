@@ -3,7 +3,7 @@
  * @summary Google Cloud Storage blob store service.
  * @description Blob store backed by Google Cloud Storage via @google-cloud/storage.
  */
-import { Storage, type Bucket } from "@google-cloud/storage";
+import type { Bucket, Storage } from "@google-cloud/storage";
 import {
   AuthorizationError,
   type ContextualArgs,
@@ -117,6 +117,7 @@ export class GcsBlobStoreService extends BlobStoreService<
     if (config.credentials) storageOptions.credentials = config.credentials;
     if (config.apiEndpoint) storageOptions.apiEndpoint = config.apiEndpoint;
 
+    const { Storage } = await import("@google-cloud/storage");
     this.storage = new Storage(storageOptions);
     const client = this.storage.bucket(config.bucket);
     this._config = config;

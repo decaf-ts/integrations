@@ -1,11 +1,14 @@
 import { RipgrepSearch, SearchOutputOverflowError } from "../../../../src/fs/search";
+import { installTestRipgrepBinary } from "./binary.fixture";
 import { makeTempDir, removeFixture, writeFixture } from "./fixture";
 
 describe("RipgrepSearch output caps", () => {
   let root: string;
   let search: RipgrepSearch;
+  let restoreBinary: () => void;
 
   beforeAll(async () => {
+    restoreBinary = installTestRipgrepBinary();
     root = await makeTempDir("rg-caps-");
     await writeFixture(root, {
       "a.ts": "needle one\n",
@@ -17,6 +20,7 @@ describe("RipgrepSearch output caps", () => {
   });
 
   afterAll(async () => {
+    if (restoreBinary) restoreBinary();
     if (root) await removeFixture(root);
   });
 

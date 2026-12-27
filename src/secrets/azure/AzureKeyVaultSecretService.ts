@@ -1,5 +1,4 @@
-import { SecretClient } from "@azure/keyvault-secrets";
-import { DefaultAzureCredential } from "@azure/identity";
+import type { SecretClient } from "@azure/keyvault-secrets";
 import { ClientBasedSecretService, SecretProvider } from "../../secrets/core";
 import {
   type ContextualArgs,
@@ -59,10 +58,11 @@ export class AzureKeyVaultSecretService extends ClientBasedSecretService<
   }> {
     const config =
       this.getConfigFromArgs<AzureKeyVaultSecretServiceConfig>(...args);
-    const client = new SecretClient(
-      config.vaultUrl,
-      config.credentials || new DefaultAzureCredential()
-    );
+    const { SecretClient } = await import("@azure/keyvault-secrets");
+    const credential =
+      config.credentials ||
+      new (await import("@azure/identity")).DefaultAzureCredential();
+    const client = new SecretClient(config.vaultUrl, credential);
     this._config = config;
     this._client = client;
     return { config, client };

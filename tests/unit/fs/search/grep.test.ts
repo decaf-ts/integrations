@@ -3,13 +3,16 @@ import {
   buildGrepCommand,
   parseGrepJson,
 } from "../../../../src/fs/search";
+import { installTestRipgrepBinary } from "./binary.fixture";
 import { makeTempDir, removeFixture, writeFixture } from "./fixture";
 
 describe("RipgrepSearch.grep golden fixtures and JSON parsing", () => {
   let root: string;
   let search: RipgrepSearch;
+  let restoreBinary: () => void;
 
   beforeAll(async () => {
+    restoreBinary = installTestRipgrepBinary();
     root = await makeTempDir("rg-grep-");
     await writeFixture(root, {
       "src/a.ts": "const needle = 1;\nconst other = 2;\nconst needleAgain = 3;\n",
@@ -20,6 +23,7 @@ describe("RipgrepSearch.grep golden fixtures and JSON parsing", () => {
   });
 
   afterAll(async () => {
+    if (restoreBinary) restoreBinary();
     if (root) await removeFixture(root);
   });
 

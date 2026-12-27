@@ -1,11 +1,14 @@
 import { RipgrepSearch, buildGlobCommand, createRipgrepSearch } from "../../../../src/fs/search";
+import { installTestRipgrepBinary } from "./binary.fixture";
 import { makeTempDir, removeFixture, writeFixture } from "./fixture";
 
 describe("RipgrepSearch.glob golden fixtures", () => {
   let root: string;
   let search: RipgrepSearch;
+  let restoreBinary: () => void;
 
   beforeAll(async () => {
+    restoreBinary = installTestRipgrepBinary();
     root = await makeTempDir("rg-glob-");
     await writeFixture(root, {
       "index.ts": "export {};\n",
@@ -19,6 +22,7 @@ describe("RipgrepSearch.glob golden fixtures", () => {
   });
 
   afterAll(async () => {
+    if (restoreBinary) restoreBinary();
     if (root) await removeFixture(root);
   });
 

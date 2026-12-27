@@ -3,14 +3,11 @@
  * @summary Azure Blob storage service.
  * @description Blob store backed by Azure Blob Storage via @azure/storage-blob.
  */
-import {
+import type {
   BlobServiceClient,
-  type ContainerClient,
-  generateBlobSASQueryParameters,
-  BlobSASPermissions,
-  type StorageSharedKeyCredential,
+  ContainerClient,
+  StorageSharedKeyCredential,
 } from "@azure/storage-blob";
-import { DefaultAzureCredential } from "@azure/identity";
 import {
   AuthorizationError,
   type ContextualArgs,
@@ -121,11 +118,13 @@ export class AzureBlobStoreService extends BlobStoreService<
       throw new InternalError("AzureBlobStoreService requires a container");
     }
 
+    const { BlobServiceClient } = await import("@azure/storage-blob");
     if (config.connectionString) {
       this.blobServiceClient = BlobServiceClient.fromConnectionString(
         config.connectionString
       );
     } else {
+      const { DefaultAzureCredential } = await import("@azure/identity");
       const endpoint =
         config.endpoint ||
         `https://${config.accountName}.blob.core.windows.net`;
@@ -351,6 +350,8 @@ export class AzureBlobStoreService extends BlobStoreService<
     const operation = options.operation ?? "get";
     const expiresIn = options.expiresInSeconds ?? 300;
     try {
+      const { generateBlobSASQueryParameters, BlobSASPermissions } =
+        await import("@azure/storage-blob");
       const blobClient = this.client.getBlobClient(blobName);
 
       const credential = (this.blobServiceClient as any).credential as

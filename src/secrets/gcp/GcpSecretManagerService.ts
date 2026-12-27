@@ -1,5 +1,4 @@
-import { SecretManagerServiceClient } from "@google-cloud/secret-manager";
-import * as grpc from "@grpc/grpc-js";
+import type { SecretManagerServiceClient } from "@google-cloud/secret-manager";
 import { ClientBasedSecretService, SecretProvider } from "../../secrets/core";
 import { type MaybeContextualArg } from "@decaf-ts/core";
 import {
@@ -58,17 +57,20 @@ export class GcpSecretManagerService extends ClientBasedSecretService<
   }> {
     const config =
       this.getConfigFromArgs<GcpSecretManagerServiceConfig>(...args);
-    const client = new SecretManagerServiceClient({
+    const { SecretManagerServiceClient } = await import(
+      "@google-cloud/secret-manager"
+    );
+    const options: Record<string, unknown> = {
       projectId: config.projectId,
       credentials: config.credentials,
-      ...(config.apiEndpoint
-        ? {
-            apiEndpoint: config.apiEndpoint,
-            ...(config.port ? { port: config.port } : {}),
-            sslCreds: grpc.credentials.createInsecure(),
-          }
-        : {}),
-    });
+    };
+    if (config.apiEndpoint) {
+      const grpc = await import("@grpc/grpc-js");
+      options.apiEndpoint = config.apiEndpoint;
+      if (config.port) options.port = config.port;
+      options.sslCreds = grpc.credentials.createInsecure();
+    }
+    const client = new SecretManagerServiceClient(options as any);
     this._config = config;
     this._client = client;
     return { config, client };

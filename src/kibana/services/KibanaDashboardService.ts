@@ -10,12 +10,12 @@ import type {
   KibanaSetupConfig,
   KibanaUser,
 } from "../types";
-import Axios, { type AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as https from "node:https";
 import { resolveKibanaIsProduction } from "./runtime";
-import FormData from "form-data";
 import { KibanaAuthService } from "./KibanaAuthService";
 import { parseJsonBody } from "../../shared/runtime";
 
@@ -34,7 +34,7 @@ export class KibanaDashboardService extends ClientBasedService<
     ).for(this.initialize);
     const config = ctxArgs[0] as KibanaSetupConfig;
     this._config = config;
-    const client = this.createHttpClient(config);
+    const client = await this.createHttpClient(config);
     this._client = client;
     return { config, client };
   }
@@ -93,8 +93,11 @@ export class KibanaDashboardService extends ClientBasedService<
 
     const ndjsonPath = path.join(process.cwd(), assetRoot, "pla-scan.ndjson");
     if (!fs.existsSync(ndjsonPath)) return dashboards[0]?.id;
+    const formDataModule = await import("form-data");
+    const FormData = (formDataModule as any).default ?? formDataModule;
     const form = new (FormData as any)();
     form.append("file", fs.createReadStream(ndjsonPath));
+    const Axios = await loadAxios();
     const importResp = await Axios.post(
       `${this.config.protocol}://${this.config.host}/s/${realmName}/api/saved_objects/_import?overwrite=true`,
       form,
@@ -181,7 +184,8 @@ export class KibanaDashboardService extends ClientBasedService<
     }
   }
 
-  private createHttpClient(config: KibanaSetupConfig): AxiosInstance {
+  private async createHttpClient(config: KibanaSetupConfig): Promise<AxiosInstance> {
+    const Axios = await loadAxios();
     return Axios.create({
       baseURL: `${config.protocol}://${config.host}`,
       validateStatus: () => true,

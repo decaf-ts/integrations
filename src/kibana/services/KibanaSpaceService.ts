@@ -11,7 +11,8 @@ import type {
   KibanaSpaceConfig,
   KibanaUser,
 } from "../types";
-import Axios, { AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "../../shared/http/axios";
 import * as https from "node:https";
 import { resolveKibanaIsProduction } from "./runtime";
 import { KibanaAuthService } from "./KibanaAuthService";
@@ -31,7 +32,7 @@ export class KibanaSpaceService extends ClientBasedService<
     ).for(this.initialize);
     const config = ctxArgs[0] as KibanaSetupConfig;
     this._config = config;
-    const client = this.createHttpClient(config);
+    const client = await this.createHttpClient(config);
     this._client = client;
     return { config, client };
   }
@@ -113,7 +114,8 @@ export class KibanaSpaceService extends ClientBasedService<
     }
   }
 
-  private createHttpClient(config: KibanaSetupConfig): AxiosInstance {
+  private async createHttpClient(config: KibanaSetupConfig): Promise<AxiosInstance> {
+    const Axios = await loadAxios();
     return Axios.create({
       baseURL: `${config.protocol}://${config.host}`,
       validateStatus: () => true,

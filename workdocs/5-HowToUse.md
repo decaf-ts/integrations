@@ -17,7 +17,9 @@ Importing the namespace entry point gives you:
 - `services`: the repository-backed service layer for CRUD, hierarchy management, bootstrap, authorization, credentials, and policy materialization
 - `rls`: `RlsBootstrapService`, `RlsFunctionOwnerError`, `runAsPrincipal`, `resolvePrincipalForSubject`, `namespaceRlsSessionBinding`, and `namespaceRlsTypeORMOptions`
 
-The subpath is exported as `@decaf-ts/integrations/namespaces`.
+The subpath is exported as `@decaf-ts/integrations/namespaces`; the layers are also published individually as `@decaf-ts/integrations/namespaces/models`, `@decaf-ts/integrations/namespaces/rls`, and `@decaf-ts/integrations/namespaces/services`.
+
+The legacy deep module `src/namespaces/org-based-authorization-system.services.ts` is kept only as a deprecated compatibility re-export shim over `./services` for existing deep imports. It is not in the `package.json` exports map; import from `@decaf-ts/integrations/namespaces` or `@decaf-ts/integrations/namespaces/services` instead.
 
 The Nest auth helpers in `@decaf-ts/integrations/nest` also understand namespace scopes and keep them separate from regular roles. Namespace scopes can be supplied via the `namespaces` claim, the `namespace` claim, or a Keycloak role prefixed with `namespace:`.
 Use `KeycloakNamespaceAuthHandler` (from `@decaf-ts/integrations/nest`) to extract those scopes into `KeycloakAuthData.namespaces`; use the `namespace(...)` decorator exported by the same subpath to attach scope requirements to models.
@@ -219,9 +221,11 @@ The Keycloak helper exports in `@decaf-ts/integrations/nest` normalize namespace
 ## How to extend the namespace
 
 Models live under `src/namespaces/models/*.model.ts` (re-exported from
-`src/namespaces/models/index.ts`) and services live under
+`src/namespaces/models/index.ts` and published as
+`@decaf-ts/integrations/namespaces/models`) and services live under
 `src/namespaces/services/*.service.ts` (re-exported from
-`src/namespaces/services/index.ts`). To add a new authorization concept:
+`src/namespaces/services/index.ts` and published as
+`@decaf-ts/integrations/namespaces/services`). To add a new authorization concept:
 
 1. Add the model file under `src/namespaces/models/` and export it from `src/namespaces/models/index.ts`.
 2. Add the service under `src/namespaces/services/` and export it from `src/namespaces/services/index.ts`.
@@ -242,6 +246,13 @@ Use `BaseModelService` as the default service base. Keep domain-specific logic i
 
 ## FAQ and known issues
 
+- **Where did `org-based-authorization-system.services` go?** The monolith was
+  split into per-aggregate service files under `src/namespaces/services/`. The
+  old module remains as a deprecated compatibility re-export shim for deep
+  imports, but it is not a published subpath: import from
+  `@decaf-ts/integrations/namespaces` or
+  `@decaf-ts/integrations/namespaces/services` (or the
+  `namespaces/models`/`namespaces/rls` subpaths).
 - **Do I need to boot a persistence adapter before using the services?** Yes.
   The namespace services are repository-backed model services; boot the Decaf
   persistence adapter for the namespace models before calling them. `AuthzService`

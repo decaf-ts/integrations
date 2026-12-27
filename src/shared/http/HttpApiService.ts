@@ -1,4 +1,5 @@
-import Axios, { type AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
+import { loadAxios } from "./axios";
 import {
   ClientBasedService,
   MaybeContextualArg,
@@ -257,6 +258,7 @@ export abstract class HttpApiService<
     if (!baseUrl) {
       throw new InternalError(`${this.serviceName} requires a base URL`);
     }
+    const Axios = await loadAxios();
     const client = Axios.create({
       baseURL: baseUrl,
       timeout: config.timeout ?? 30000,

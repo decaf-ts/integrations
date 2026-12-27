@@ -1,4 +1,4 @@
-import { createClient, type RedisClientType } from "redis";
+import type { RedisClientType } from "redis";
 import { ConnectionError } from "@decaf-ts/core";
 
 /**
@@ -103,6 +103,7 @@ export class RedisTransport {
   private async connect(): Promise<void> {
     if (this.publisher && this.subscriber) return;
     this.connecting ??= (async () => {
+      const { createClient } = await import("redis");
       const publisher = createClient({
         url: this.options.url,
         RESP: 2,
@@ -178,6 +179,7 @@ export class RedisTransport {
     from?: string
   ): Promise<() => Promise<void>> {
     await this.connect();
+    const { createClient } = await import("redis");
     const reader = createClient({
       url: this.options.url,
       RESP: 2,

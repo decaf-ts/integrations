@@ -156,9 +156,20 @@ function queryOf(config: SdkRequestConfig): URL {
 }
 
 describe("ERPNextClient frappe-js-sdk transport (SAA-1689)", () => {
-  it("constructs FrappeApp with the site URL, token params, client name and headers", () => {
-    tokenClient({ headers: { "x-tenant": "acme" } });
+  it("defers FrappeApp construction until the first request and reuses it afterwards", async () => {
+    sdkResponder = (config) =>
+      config.url.endsWith("/api/method/login")
+        ? {
+            status: 200,
+            data: { message: "Logged In" },
+            headers: { "set-cookie": "sid=abc; Path=/" },
+          }
+        : { status: 200, data: { data: [] } };
+    const client = tokenClient({ headers: { "x-tenant": "acme" } });
 
+    expect(sdkInstances).toHaveLength(0);
+
+    await client.listDocs("Customer");
     expect(sdkInstances).toHaveLength(1);
     const app = sdkInstances[0];
     expect(app.url).toBe(baseUrl);
@@ -167,11 +178,25 @@ describe("ERPNextClient frappe-js-sdk transport (SAA-1689)", () => {
     expect(app.tokenParams?.useToken).toBe(true);
     expect(app.tokenParams?.type).toBe("token");
     expect(app.tokenParams?.token?.()).toBe("key:secret");
+
+    await client.listDocs("Customer");
+    expect(sdkInstances).toHaveLength(1);
+    expect(sdkInstances[0]).toBe(app);
   });
 
-  it("constructs FrappeApp without token auth when only session credentials exist", () => {
-    sessionClient();
+  it("constructs FrappeApp lazily without token auth when only session credentials exist", async () => {
+    sdkResponder = (config) =>
+      config.url.endsWith("/api/method/login")
+        ? {
+            status: 200,
+            data: { message: "Logged In" },
+            headers: { "set-cookie": "sid=abc; Path=/" },
+          }
+        : { status: 200, data: { data: [] } };
+    const client = sessionClient();
 
+    expect(sdkInstances).toHaveLength(0);
+    await client.initialize();
     expect(sdkInstances).toHaveLength(1);
     expect(sdkInstances[0].tokenParams?.useToken).toBe(false);
     expect(sdkInstances[0].tokenParams?.type).toBe("token");

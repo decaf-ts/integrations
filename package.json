@@ -807,6 +807,325 @@
         "default": "./lib/cjs/plugins/cli/index.cjs"
       },
       "default": "./lib/esm/plugins/cli/index.js"
+    },
+    "./blob/core": {
+      "import": {
+        "types": "./lib/types/blob/core/index.d.mts",
+        "default": "./lib/esm/blob/core/index.js"
+      },
+      "require": {
+        "types": "./lib/types/blob/core/index.d.cts",
+        "default": "./lib/cjs/blob/core/index.cjs"
+      },
+      "default": "./lib/esm/blob/core/index.js"
+    },
+    "./erpnext/models": {
+      "import": {
+        "types": "./lib/types/erpnext/models/index.d.mts",
+        "default": "./lib/esm/erpnext/models/index.js"
+      },
+      "require": {
+        "types": "./lib/types/erpnext/models/index.d.cts",
+        "default": "./lib/cjs/erpnext/models/index.cjs"
+      },
+      "default": "./lib/esm/erpnext/models/index.js"
+    },
+    "./erpnext/payments": {
+      "import": {
+        "types": "./lib/types/erpnext/payments/index.d.mts",
+        "default": "./lib/esm/erpnext/payments/index.js"
+      },
+      "require": {
+        "types": "./lib/types/erpnext/payments/index.d.cts",
+        "default": "./lib/cjs/erpnext/payments/index.cjs"
+      },
+      "default": "./lib/esm/erpnext/payments/index.js"
+    },
+    "./erpnext/services": {
+      "import": {
+        "types": "./lib/types/erpnext/services/index.d.mts",
+        "default": "./lib/esm/erpnext/services/index.js"
+      },
+      "require": {
+        "types": "./lib/types/erpnext/services/index.d.cts",
+        "default": "./lib/cjs/erpnext/services/index.cjs"
+      },
+      "default": "./lib/esm/erpnext/services/index.js"
+    },
+    "./feature-flags/readers": {
+      "import": {
+        "types": "./lib/types/feature-flags/readers/index.d.mts",
+        "default": "./lib/esm/feature-flags/readers/index.js"
+      },
+      "require": {
+        "types": "./lib/types/feature-flags/readers/index.d.cts",
+        "default": "./lib/cjs/feature-flags/readers/index.cjs"
+      },
+      "default": "./lib/esm/feature-flags/readers/index.js"
+    },
+    "./fs": {
+      "import": {
+        "types": "./lib/types/fs/index.d.mts",
+        "default": "./lib/esm/fs/index.js"
+      },
+      "require": {
+        "types": "./lib/types/fs/index.d.cts",
+        "default": "./lib/cjs/fs/index.cjs"
+      },
+      "default": "./lib/esm/fs/index.js"
+    },
+    "./fs/patch": {
+      "import": {
+        "types": "./lib/types/fs/patch/index.d.mts",
+        "default": "./lib/esm/fs/patch/index.js"
+      },
+      "require": {
+        "types": "./lib/types/fs/patch/index.d.cts",
+        "default": "./lib/cjs/fs/patch/index.cjs"
+      },
+      "default": "./lib/esm/fs/patch/index.js"
+    },
+    "./fs/search": {
+      "import": {
+        "types": "./lib/types/fs/search/index.d.mts",
+        "default": "./lib/esm/fs/search/index.js"
+      },
+      "require": {
+        "types": "./lib/types/fs/search/index.d.cts",
+        "default": "./lib/cjs/fs/search/index.cjs"
+      },
+      "default": "./lib/esm/fs/search/index.js"
+    },
+    "./jobs": {
+      "import": {
+        "types": "./lib/types/jobs/index.d.mts",
+        "default": "./lib/esm/jobs/index.js"
+      },
+      "require": {
+        "types": "./lib/types/jobs/index.d.cts",
+        "default": "./lib/cjs/jobs/index.cjs"
+      },
+      "default": "./lib/esm/jobs/index.js"
+    },
+    "./keycloak/services": {
+      "import": {
+        "types": "./lib/types/keycloak/services/index.d.mts",
+        "default": "./lib/esm/keycloak/services/index.js"
+      },
+      "require": {
+        "types": "./lib/types/keycloak/services/index.d.cts",
+        "default": "./lib/cjs/keycloak/services/index.cjs"
+      },
+      "default": "./lib/esm/keycloak/services/index.js"
+    },
+    "./kibana/builders": {
+      "import": {
+        "types": "./lib/types/kibana/builders/index.d.mts",
+        "default": "./lib/esm/kibana/builders/index.js"
+      },
+      "require": {
+        "types": "./lib/types/kibana/builders/index.d.cts",
+        "default": "./lib/cjs/kibana/builders/index.cjs"
+      },
+      "default": "./lib/esm/kibana/builders/index.js"
+    },
+    "./kibana/services": {
+      "import": {
+        "types": "./lib/types/kibana/services/index.d.mts",
+        "default": "./lib/esm/kibana/services/index.js"
+      },
+      "require": {
+        "types": "./lib/types/kibana/services/index.d.cts",
+        "default": "./lib/cjs/kibana/services/index.cjs"
+      },
+      "default": "./lib/esm/kibana/services/index.js"
+    },
+    "./lsp": {
+      "import": {
+        "types": "./lib/types/lsp/index.d.mts",
+        "default": "./lib/esm/lsp/index.js"
+      },
+      "require": {
+        "types": "./lib/types/lsp/index.d.cts",
+        "default": "./lib/cjs/lsp/index.cjs"
+      },
+      "default": "./lib/esm/lsp/index.js"
+    },
+    "./mcp": {
+      "import": {
+        "types": "./lib/types/mcp/index.d.mts",
+        "default": "./lib/esm/mcp/index.js"
+      },
+      "require": {
+        "types": "./lib/types/mcp/index.d.cts",
+        "default": "./lib/cjs/mcp/index.cjs"
+      },
+      "default": "./lib/esm/mcp/index.js"
+    },
+    "./namespaces/models": {
+      "import": {
+        "types": "./lib/types/namespaces/models/index.d.mts",
+        "default": "./lib/esm/namespaces/models/index.js"
+      },
+      "require": {
+        "types": "./lib/types/namespaces/models/index.d.cts",
+        "default": "./lib/cjs/namespaces/models/index.cjs"
+      },
+      "default": "./lib/esm/namespaces/models/index.js"
+    },
+    "./namespaces/rls": {
+      "import": {
+        "types": "./lib/types/namespaces/rls/index.d.mts",
+        "default": "./lib/esm/namespaces/rls/index.js"
+      },
+      "require": {
+        "types": "./lib/types/namespaces/rls/index.d.cts",
+        "default": "./lib/cjs/namespaces/rls/index.cjs"
+      },
+      "default": "./lib/esm/namespaces/rls/index.js"
+    },
+    "./namespaces/services": {
+      "import": {
+        "types": "./lib/types/namespaces/services/index.d.mts",
+        "default": "./lib/esm/namespaces/services/index.js"
+      },
+      "require": {
+        "types": "./lib/types/namespaces/services/index.d.cts",
+        "default": "./lib/cjs/namespaces/services/index.cjs"
+      },
+      "default": "./lib/esm/namespaces/services/index.js"
+    },
+    "./plugins/sdk/kinds": {
+      "import": {
+        "types": "./lib/types/plugins/sdk/kinds/index.d.mts",
+        "default": "./lib/esm/plugins/sdk/kinds/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/sdk/kinds/index.d.cts",
+        "default": "./lib/cjs/plugins/sdk/kinds/index.cjs"
+      },
+      "default": "./lib/esm/plugins/sdk/kinds/index.js"
+    },
+    "./plugins/sdk/shared": {
+      "import": {
+        "types": "./lib/types/plugins/sdk/shared/index.d.mts",
+        "default": "./lib/esm/plugins/sdk/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/sdk/shared/index.d.cts",
+        "default": "./lib/cjs/plugins/sdk/shared/index.cjs"
+      },
+      "default": "./lib/esm/plugins/sdk/shared/index.js"
+    },
+    "./plugins/sdk/testing": {
+      "import": {
+        "types": "./lib/types/plugins/sdk/testing/index.d.mts",
+        "default": "./lib/esm/plugins/sdk/testing/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/sdk/testing/index.d.cts",
+        "default": "./lib/cjs/plugins/sdk/testing/index.cjs"
+      },
+      "default": "./lib/esm/plugins/sdk/testing/index.js"
+    },
+    "./process": {
+      "import": {
+        "types": "./lib/types/process/index.d.mts",
+        "default": "./lib/esm/process/index.js"
+      },
+      "require": {
+        "types": "./lib/types/process/index.d.cts",
+        "default": "./lib/cjs/process/index.cjs"
+      },
+      "default": "./lib/esm/process/index.js"
+    },
+    "./pty": {
+      "import": {
+        "types": "./lib/types/pty/index.d.mts",
+        "default": "./lib/esm/pty/index.js"
+      },
+      "require": {
+        "types": "./lib/types/pty/index.d.cts",
+        "default": "./lib/cjs/pty/index.cjs"
+      },
+      "default": "./lib/esm/pty/index.js"
+    },
+    "./sandbox": {
+      "import": {
+        "types": "./lib/types/sandbox/index.d.mts",
+        "default": "./lib/esm/sandbox/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sandbox/index.d.cts",
+        "default": "./lib/cjs/sandbox/index.cjs"
+      },
+      "default": "./lib/esm/sandbox/index.js"
+    },
+    "./secrets/core": {
+      "import": {
+        "types": "./lib/types/secrets/core/index.d.mts",
+        "default": "./lib/esm/secrets/core/index.js"
+      },
+      "require": {
+        "types": "./lib/types/secrets/core/index.d.cts",
+        "default": "./lib/cjs/secrets/core/index.cjs"
+      },
+      "default": "./lib/esm/secrets/core/index.js"
+    },
+    "./secrets/credentials": {
+      "import": {
+        "types": "./lib/types/secrets/credentials/index.d.mts",
+        "default": "./lib/esm/secrets/credentials/index.js"
+      },
+      "require": {
+        "types": "./lib/types/secrets/credentials/index.d.cts",
+        "default": "./lib/cjs/secrets/credentials/index.cjs"
+      },
+      "default": "./lib/esm/secrets/credentials/index.js"
+    },
+    "./secrets/fs": {
+      "import": {
+        "types": "./lib/types/secrets/fs/index.d.mts",
+        "default": "./lib/esm/secrets/fs/index.js"
+      },
+      "require": {
+        "types": "./lib/types/secrets/fs/index.d.cts",
+        "default": "./lib/cjs/secrets/fs/index.cjs"
+      },
+      "default": "./lib/esm/secrets/fs/index.js"
+    },
+    "./secrets/model": {
+      "import": {
+        "types": "./lib/types/secrets/model/index.d.mts",
+        "default": "./lib/esm/secrets/model/index.js"
+      },
+      "require": {
+        "types": "./lib/types/secrets/model/index.d.cts",
+        "default": "./lib/cjs/secrets/model/index.cjs"
+      },
+      "default": "./lib/esm/secrets/model/index.js"
+    },
+    "./sftp/core": {
+      "import": {
+        "types": "./lib/types/sftp/core/index.d.mts",
+        "default": "./lib/esm/sftp/core/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sftp/core/index.d.cts",
+        "default": "./lib/cjs/sftp/core/index.cjs"
+      },
+      "default": "./lib/esm/sftp/core/index.js"
+    },
+    "./web/providers": {
+      "import": {
+        "types": "./lib/types/web/providers/index.d.mts",
+        "default": "./lib/esm/web/providers/index.js"
+      },
+      "require": {
+        "types": "./lib/types/web/providers/index.d.cts",
+        "default": "./lib/cjs/web/providers/index.cjs"
+      },
+      "default": "./lib/esm/web/providers/index.js"
     }
   },
   "scripts": {

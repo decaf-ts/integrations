@@ -1,8 +1,7 @@
-import {
-  ApiException,
+import type {
   CoreV1Api,
   KubeConfig,
-  type V1Secret,
+  V1Secret,
 } from "@kubernetes/client-node";
 import { AuthorizationError, type MaybeContextualArg } from "@decaf-ts/core";
 import {
@@ -151,9 +150,10 @@ export class KubernetesSecretService extends ClientBasedSecretService<
     );
     const config =
       this.getConfigFromArgs<KubernetesSecretServiceConfig>(...args);
-    const kubeConfig = this.buildKubeConfig(config);
+    const kubeConfig = await this.buildKubeConfig(config);
     const namespace = this.resolveNamespace(config, kubeConfig);
     const resolved: KubernetesSecretServiceConfig = { ...config, namespace };
+    const { CoreV1Api } = await import("@kubernetes/client-node");
     const client = kubeConfig.makeApiClient(CoreV1Api);
     this._config = resolved;
     this._client = client;
@@ -381,7 +381,10 @@ export class KubernetesSecretService extends ClientBasedSecretService<
     );
   }
 
-  private buildKubeConfig(config: KubernetesSecretServiceConfig): KubeConfig {
+  private async buildKubeConfig(
+    config: KubernetesSecretServiceConfig
+  ): Promise<KubeConfig> {
+    const { KubeConfig } = await import("@kubernetes/client-node");
     const kubeConfig = new KubeConfig();
     try {
       if (config.serviceAccount) {
@@ -576,7 +579,6 @@ export class KubernetesSecretService extends ClientBasedSecretService<
   }
 
   private statusOf(error: unknown): number | undefined {
-    if (error instanceof ApiException) return error.code;
     const candidate = error as { code?: unknown; statusCode?: unknown };
     if (typeof candidate?.code === "number") return candidate.code;
     if (typeof candidate?.statusCode === "number") {
