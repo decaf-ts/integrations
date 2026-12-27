@@ -6,7 +6,6 @@ import {
   TaskContext,
   TaskEngine,
   TaskEventBus,
-  TaskEventModel,
   TaskEventType,
   TaskHandler,
   TaskHandlerRegistry,
