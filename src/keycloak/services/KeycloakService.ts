@@ -26,6 +26,34 @@ type KeycloakRuntimeSetupConfig = KeycloakSetupConfig & {
   isProduction(): boolean;
 };
 
+/**
+ * @description Orchestrates Keycloak realm, user, client, role, identity-provider, and auth provisioning.
+ * @summary Wraps the inner Keycloak services against one {@link KeycloakSetupConfig},
+ * creating the shared Axios client used for Keycloak Admin API calls. The
+ * `initialize()` debug log records only `config.id` and
+ * `config.client?.clientId`, never the full configuration, so credentials and
+ * client secrets are not emitted.
+ * @class KeycloakService
+ * @extends ClientBasedService
+ * @example
+ * ```ts
+ * import { KeycloakService } from "@decaf-ts/integrations/keycloak";
+ *
+ * const keycloak = new KeycloakService();
+ * const { config, client } = await keycloak.initialize({
+ *   id: "app",
+ *   protocol: "https",
+ *   host: "keycloak.example.com",
+ *   client: {
+ *     clientId: "app",
+ *     clientName: "App",
+ *     secret: process.env.KEYCLOAK_CLIENT_SECRET!,
+ *     redirectUris: [],
+ *     webOrigins: [],
+ *   },
+ * });
+ * ```
+ */
 @description(
   "Orchestrates Keycloak realm/user/client provisioning across the inner Keycloak services"
 )
@@ -53,6 +81,16 @@ export class KeycloakService extends ClientBasedService<
     return !["development", "local"].includes(process.env["NODE_ENV"] ?? "");
   }
 
+  /**
+   * @description Initializes the inner Keycloak services and HTTP client.
+   * @summary Stores the config and production resolver, binds and initializes
+   * the six inner services with the runtime config, and creates the shared
+   * Axios client. Returns the provided config alongside the client. The debug
+   * log records only `config.id` and `config.client?.clientId`, never the full
+   * configuration.
+   * @param {...MaybeContextualArg<any>} args - Initialize arguments: the {@link KeycloakSetupConfig} and an optional decaf `Context`.
+   * @returns {Promise<{config: KeycloakSetupConfig, client: AxiosInstance}>} The provided configuration and the created Axios client.
+   */
   async initialize(
     ...args: MaybeContextualArg<any>
   ): Promise<{ config: KeycloakSetupConfig; client: AxiosInstance }> {
@@ -92,7 +130,7 @@ export class KeycloakService extends ClientBasedService<
     const client = await this.createHttpClient(runtimeConfig);
     this._client = client;
     log.debug(
-      `Keycloak Service initialized with config: ${JSON.stringify(config)}`
+      `Keycloak Service initialized (id=${config.id}, clientId=${config.client?.clientId ?? "unknown"})`
     );
     return { config, client };
   }
