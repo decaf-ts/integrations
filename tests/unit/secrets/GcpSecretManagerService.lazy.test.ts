@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 const instances: MockSecretManagerServiceClient[] = [];
 const createInsecure = jest.fn(() => ({ insecure: true }));
+const createSsl = jest.fn(() => ({ tls: true }));
 
 class MockSecretManagerServiceClient {
   readonly secrets = new Map<
@@ -87,7 +88,7 @@ jest.unstable_mockModule("@google-cloud/secret-manager", () => ({
 }));
 
 jest.unstable_mockModule("@grpc/grpc-js", () => ({
-  credentials: { createInsecure },
+  credentials: { createInsecure, createSsl },
 }));
 
 type GcpMod =
@@ -103,6 +104,7 @@ beforeAll(async () => {
 beforeEach(() => {
   instances.length = 0;
   createInsecure.mockClear();
+  createSsl.mockClear();
 });
 
 describe("GcpSecretManagerService lazy SDK loading", () => {
@@ -116,6 +118,7 @@ describe("GcpSecretManagerService lazy SDK loading", () => {
     expect(instances).toHaveLength(1);
     expect(instances[0].options).toMatchObject({ projectId: "unit-project" });
     expect(createInsecure).not.toHaveBeenCalled();
+    expect(createSsl).not.toHaveBeenCalled();
 
     const reference = await service.store("app-credentials", {
       username: "u1",
@@ -147,21 +150,75 @@ describe("GcpSecretManagerService lazy SDK loading", () => {
     await expect(service.exists("app-credentials")).resolves.toBe(false);
   });
 
-  it("lazily imports @grpc/grpc-js for an emulator endpoint", async () => {
+  it("requires TLS credentials by default for a custom endpoint", async () => {
+    const service = new GcpSecretManagerService();
+    await service.initialize({
+      provider: "gcp-secret-manager",
+      projectId: "unit-project",
+      apiEndpoint: "secretmanager.example.com",
+      port: 443,
+    });
+
+    expect(createSsl).toHaveBeenCalledTimes(1);
+    expect(createInsecure).not.toHaveBeenCalled();
+    expect(instances[0].options).toMatchObject({
+      projectId: "unit-project",
+      apiEndpoint: "secretmanager.example.com",
+      port: 443,
+      sslCreds: { tls: true },
+    });
+  });
+
+  it("does not select insecure credentials when the opt-in is false", async () => {
     const service = new GcpSecretManagerService();
     await service.initialize({
       provider: "gcp-secret-manager",
       projectId: "unit-project",
       apiEndpoint: "localhost",
       port: 9091,
+      allowInsecureGrpc: false,
+    });
+
+    expect(createSsl).toHaveBeenCalledTimes(1);
+    expect(createInsecure).not.toHaveBeenCalled();
+    expect(instances[0].options).toMatchObject({
+      sslCreds: { tls: true },
+    });
+  });
+
+  it("uses insecure credentials only with an explicit opt-in", async () => {
+    const service = new GcpSecretManagerService();
+    await service.initialize({
+      provider: "gcp-secret-manager",
+      projectId: "unit-project",
+      apiEndpoint: "localhost",
+      port: 9091,
+      allowInsecureGrpc: true,
     });
 
     expect(createInsecure).toHaveBeenCalledTimes(1);
+    expect(createSsl).not.toHaveBeenCalled();
     expect(instances[0].options).toMatchObject({
       projectId: "unit-project",
       apiEndpoint: "localhost",
       port: 9091,
       sslCreds: { insecure: true },
+    });
+  });
+
+  it("does not select insecure credentials for a non-boolean truthy opt-in", async () => {
+    const service = new GcpSecretManagerService();
+    await service.initialize({
+      provider: "gcp-secret-manager",
+      projectId: "unit-project",
+      apiEndpoint: "localhost",
+      allowInsecureGrpc: "true" as unknown as boolean,
+    });
+
+    expect(createSsl).toHaveBeenCalledTimes(1);
+    expect(createInsecure).not.toHaveBeenCalled();
+    expect(instances[0].options).toMatchObject({
+      sslCreds: { tls: true },
     });
   });
 });

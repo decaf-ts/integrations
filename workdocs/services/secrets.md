@@ -76,7 +76,17 @@ wraps Azure Key Vault.
 ### Google Secret Manager
 
 [`GcpSecretManagerService`](../../src/secrets/gcp/GcpSecretManagerService.ts)
-wraps Google Secret Manager.
+wraps Google Secret Manager (`provider: "gcp-secret-manager"`, `projectId`,
+optional `apiEndpoint` / `port`, `credentials`, and `allowInsecureGrpc`).
+
+A custom `apiEndpoint` uses TLS gRPC credentials by default
+(`grpc.credentials.createSsl()`), so a plaintext transport is never the default.
+To point at a local plaintext emulator, opt in explicitly with
+`allowInsecureGrpc: true` (or the env fallback
+`SECRETS__GCP__ALLOW_INSECURE_GRPC=true`); this is for local
+emulator/insecure-mode use only and must not be enabled against a real
+Secret Manager endpoint. `@grpc/grpc-js` remains lazily imported only when a
+custom `apiEndpoint` is configured.
 
 ### HashiCorp Vault
 

@@ -14,6 +14,7 @@ export interface GcpSecretEnvironmentConfig {
   apiEndpoint?: string;
   port?: number;
   keyId?: string;
+  allowInsecureGrpc?: boolean;
 }
 
 export interface GcpSecretEnvironmentShape {
@@ -29,6 +30,7 @@ export const GcpSecretEnvironment = SecretEnvironment.accumulate({
       apiEndpoint: "",
       port: undefined as unknown as number,
       keyId: "",
+      allowInsecureGrpc: false,
     },
   },
 } as GcpSecretEnvironmentShape);

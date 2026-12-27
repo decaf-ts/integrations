@@ -19,6 +19,7 @@ const secretsManagerConfig: GcpSecretManagerServiceConfig = {
   projectId: "test-project",
   apiEndpoint: "localhost",
   port: 9091,
+  allowInsecureGrpc: true,
 };
 
 describe("GCP Secret Manager Integration Tests", () => {

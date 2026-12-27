@@ -22,6 +22,8 @@ const ENV_KEYS = [
   "SECRETS__AWS__REGION",
   "SECRETS__AZURE__VAULT_URL",
   "SECRETS__GCP__PROJECT_ID",
+  "SECRETS__GCP__API_ENDPOINT",
+  "SECRETS__GCP__ALLOW_INSECURE_GRPC",
   "SECRETS__VAULT__ADDRESS",
   "SECRETS__VAULT__TOKEN",
   "SECRETS__VAULT__PATH",
@@ -122,6 +124,31 @@ describe("Secret environment fallback", () => {
           projectId: "env-project",
         })
       );
+    });
+
+    it("GcpSecretManagerService reads the explicit insecure-gRPC opt-in from the environment", () => {
+      process.env.SECRETS__GCP__PROJECT_ID = "env-project";
+      process.env.SECRETS__GCP__API_ENDPOINT = "localhost";
+      process.env.SECRETS__GCP__ALLOW_INSECURE_GRPC = "true";
+
+      const svc = new GcpSecretManagerService();
+      const config = (svc as any).configFromEnvironment();
+      expect(config).toEqual(
+        expect.objectContaining({
+          provider: "gcp-secret-manager",
+          projectId: "env-project",
+          apiEndpoint: "localhost",
+          allowInsecureGrpc: true,
+        })
+      );
+    });
+
+    it("GcpSecretManagerService defaults the insecure-gRPC opt-in off when the env var is unset", () => {
+      process.env.SECRETS__GCP__PROJECT_ID = "env-project";
+
+      const svc = new GcpSecretManagerService();
+      const config = (svc as any).configFromEnvironment();
+      expect(config?.allowInsecureGrpc).not.toBe(true);
     });
 
     it("VaultSecretService initializes without an explicit config", async () => {

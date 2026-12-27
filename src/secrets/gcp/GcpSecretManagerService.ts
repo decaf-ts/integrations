@@ -16,7 +16,7 @@ import {
 } from "../../secrets/core";
 import { GcpSecretManagerServiceConfig } from "./GcpSecretManagerServiceConfig";
 import { GcpSecretEnvironment } from "./GcpSecretEnvironment";
-import { envNumber, envString } from "../../shared/environmentValue";
+import { envBoolean, envNumber, envString } from "../../shared/environmentValue";
 import {
   BadRequestError,
   ConflictError,
@@ -46,6 +46,7 @@ export class GcpSecretManagerService extends ClientBasedSecretService<
       apiEndpoint: envString(env.apiEndpoint),
       port: envNumber(env.port),
       keyId: envString(env.keyId),
+      allowInsecureGrpc: envBoolean(env.allowInsecureGrpc),
     };
   }
 
@@ -68,7 +69,10 @@ export class GcpSecretManagerService extends ClientBasedSecretService<
       const grpc = await import("@grpc/grpc-js");
       options.apiEndpoint = config.apiEndpoint;
       if (config.port) options.port = config.port;
-      options.sslCreds = grpc.credentials.createInsecure();
+      options.sslCreds =
+        config.allowInsecureGrpc === true
+          ? grpc.credentials.createInsecure()
+          : grpc.credentials.createSsl();
     }
     const client = new SecretManagerServiceClient(options as any);
     this._config = config;
