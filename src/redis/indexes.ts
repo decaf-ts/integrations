@@ -1,11 +1,4 @@
-import {
-  Condition,
-  GroupOperator,
-  Operator,
-  columnName as modelColumnName,
-  indexes as modelIndexes,
-  tableName as modelTableName,
-} from "@decaf-ts/core";
+import { Condition, GroupOperator, Operator } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import type { Constructor } from "@decaf-ts/decoration";
 import type { RedisClientType } from "redis";
@@ -81,6 +74,12 @@ export function redisIndexValues(
   );
 }
 
+/**
+ * @description Builds the Redis key used for a model index.
+ * @summary Builds the Redis key used for a model index.
+ * @param {any} tableKey - The tableKey input.
+ * @returns {any} The resulting value.
+ */
 export function redisIndexKey(tableKey: string): string {
   return `${tableKey}:__indexes_v1`;
 }
@@ -97,6 +96,17 @@ function scriptKeys(table: string, signature: string): string[] {
   ];
 }
 
+/**
+ * @description Builds Redis write options from persistence metadata.
+ * @summary Builds Redis write options from persistence metadata.
+ * @param {any} table - The table input.
+ * @param {any} operation - The operation input.
+ * @param {any} id - The id input.
+ * @param {any} raw - The raw input.
+ * @param {any} values - The values input.
+ * @param {any} signature - The signature input.
+ * @returns {any} The resulting value.
+ */
 export function redisWriteOptions(
   table: string,
   operation: string,
@@ -149,6 +159,10 @@ return {1, old or false}
 
 // Fetch candidates and their records atomically: a concurrent update cannot move
 // a record into an index between choosing IDs and reading the corresponding hash.
+/**
+ * @description Lua script used to execute Redis reads safely.
+ * @summary Lua script used to execute Redis reads safely.
+ */
 export const redisReadScript = `-- decaf-indexed-read-v1
 local plan = cjson.decode(ARGV[1])
 local signature = redis.call('HGET', KEYS[2], 'fields') or '[]'
@@ -254,16 +268,16 @@ export class RedisIndexes {
   async rebuild(clazz: Constructor<Model>): Promise<boolean> {
     const fields = this.fields(clazz);
     if (!fields.length) return true;
-    return this.build(this.adapter.recordKey(modelTableName(clazz)), fields);
+    return this.build(this.adapter.recordKey(Model.tableName(clazz)), fields);
   }
 
   private fields(clazz: Constructor<Model>): string[] {
     const fields = new Set<string>();
-    for (const [attribute, variants] of Object.entries(modelIndexes(clazz))) {
-      fields.add(modelColumnName(clazz, attribute as keyof Model));
+    for (const [attribute, variants] of Object.entries(Model.indexes(clazz))) {
+      fields.add(Model.columnName(clazz, attribute as keyof Model));
       for (const variant of Object.values(variants))
         for (const component of variant.compositions ?? [])
-          fields.add(modelColumnName(clazz, component as keyof Model));
+          fields.add(Model.columnName(clazz, component as keyof Model));
     }
     return [...fields].map(encode).sort();
   }
@@ -311,11 +325,11 @@ export class RedisIndexes {
           return undefined;
         return { op: "ids", ids: [...new Set<string>(values.map(String))] };
       }
-      const field = encode(modelColumnName(clazz, attr1 as keyof Model));
+      const field = encode(Model.columnName(clazz, attr1 as keyof Model));
       if (!fields.has(field)) return undefined;
       return { op: "eq", field, values: values.map((v) => indexValue(v, "")) };
     }
-    const field = encode(modelColumnName(clazz, attr1 as keyof Model));
+    const field = encode(Model.columnName(clazz, attr1 as keyof Model));
     if (!fields.has(field)) return undefined;
     const bound = (value: unknown): number | undefined =>
       value instanceof Date
@@ -362,7 +376,7 @@ export class RedisIndexes {
     const fields = this.fields(clazz);
     const plan = this.plan(clazz, condition, new Set(fields));
     if (!plan) return undefined;
-    const table = this.adapter.recordKey(modelTableName(clazz));
+    const table = this.adapter.recordKey(Model.tableName(clazz));
     const signature =
       plan.op === "ids" ? "[]" : await this.ensure(table, fields);
     if (signature === undefined) return undefined;

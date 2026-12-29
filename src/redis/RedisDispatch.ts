@@ -1,8 +1,4 @@
-import {
-  ContextualArgs,
-  Dispatch,
-  tableName as modelTableName,
-} from "@decaf-ts/core";
+import { ContextualArgs, Dispatch } from "@decaf-ts/core";
 import { BulkCrudOperationKeys, OperationKeys } from "@decaf-ts/db-decorators";
 import { Model } from "@decaf-ts/decorator-validation";
 import { randomUUID } from "crypto";
@@ -128,7 +124,7 @@ export class RedisDispatch extends Dispatch<RedisAdapter> {
     await super.updateObservers(model, event, id, ...args);
     if (!this.adapter) return;
     const table =
-      model && typeof model === "string" ? model : modelTableName(model);
+      model && typeof model === "string" ? model : Model.tableName(model);
     try {
       await this.adapter.client.publish(
         RedisEventsChannel,

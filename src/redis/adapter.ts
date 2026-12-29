@@ -9,7 +9,6 @@ import {
   PersistenceKeys,
   RawResult,
   Sequence,
-  tableName as modelTableName,
 } from "@decaf-ts/core";
 import { createClient, type RedisClientType } from "redis";
 import { QueryError } from "@decaf-ts/core";
@@ -195,7 +194,7 @@ export class RedisAdapter extends Adapter<
     for (const model of models) {
       if (!(await this.queryIndexes.rebuild(model)))
         throw new ConflictError(
-          `Table ${modelTableName(model)} changed while rebuilding Redis indexes; retry the rebuild`
+          `Table ${Model.tableName(model)} changed while rebuilding Redis indexes; retry the rebuild`
         );
     }
   }
@@ -277,7 +276,7 @@ export class RedisAdapter extends Adapter<
     ...args: ContextualArgs<RedisContext>
   ): Promise<Record<string, any>> {
     const { log, ctx } = this.logCtx(args, this.create);
-    const table = modelTableName(clazz);
+    const table = Model.tableName(clazz);
     log.debug(`creating record in table ${table} with id ${id}`);
     const field = String(id);
     const key = this.recordKey(table);
@@ -326,7 +325,7 @@ export class RedisAdapter extends Adapter<
     ...args: ContextualArgs<RedisContext>
   ): Promise<Record<string, any>> {
     const { log, ctx } = this.logCtx(args, this.read);
-    const table = modelTableName(clazz);
+    const table = Model.tableName(clazz);
     log.debug(`reading record in table ${table} with id ${id}`);
     const field = String(id);
     const lock = this.activeLock(ctx);
@@ -365,7 +364,7 @@ export class RedisAdapter extends Adapter<
     ...args: ContextualArgs<RedisContext>
   ): Promise<Record<string, any>> {
     const { log, ctx } = this.logCtx(args, this.update);
-    const table = modelTableName(clazz);
+    const table = Model.tableName(clazz);
     log.debug(`updating record in table ${table} with id ${id}`);
     const field = String(id);
     const key = this.recordKey(table);
@@ -415,7 +414,7 @@ export class RedisAdapter extends Adapter<
     ...args: ContextualArgs<RedisContext>
   ): Promise<Record<string, any>> {
     const { log, ctx } = this.logCtx(args, this.delete);
-    const table = modelTableName(clazz);
+    const table = Model.tableName(clazz);
     log.debug(`deleting record from table ${table} with id ${id}`);
     const field = String(id);
     const key = this.recordKey(table);
@@ -508,7 +507,7 @@ export class RedisAdapter extends Adapter<
       distinct: distinctField,
     } = rawInput;
     let { select } = rawInput;
-    const table = modelTableName(from);
+    const table = Model.tableName(from);
     const transactional = this.activeLock(ctx);
     if (
       rawInput.unfiltered &&

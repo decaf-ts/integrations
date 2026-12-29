@@ -1,4 +1,4 @@
-import { PersistenceKeys, columnName as modelColumnName } from "@decaf-ts/core";
+import { PersistenceKeys } from "@decaf-ts/core";
 import type { PrimaryKeyType } from "@decaf-ts/db-decorators";
 import { Model } from "@decaf-ts/decorator-validation";
 import type { Constructor } from "@decaf-ts/decoration";
@@ -25,7 +25,7 @@ export function redisHydrator<M extends Model>(
       if (key === primary) continue;
       let column = columns.get(key);
       if (column === undefined) {
-        column = modelColumnName(clazz, key as keyof M);
+        column = Model.columnName(clazz, key as keyof M);
         columns.set(key, column);
       }
       const value = record[column];
