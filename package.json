@@ -1376,6 +1376,20 @@
     "create-decaf-plugin": "./bin/create-decaf-plugin.mjs",
     "decaf-plugin": "./bin/create-decaf-plugin.mjs"
   },
+  "sideEffects": [
+    "./lib/esm/erpnext/adapter.js",
+    "./lib/cjs/erpnext/adapter.cjs",
+    "./lib/esm/erpnext/index.js",
+    "./lib/cjs/erpnext/index.cjs",
+    "./lib/esm/redis/adapter.js",
+    "./lib/cjs/redis/adapter.cjs",
+    "./lib/esm/redis/index.js",
+    "./lib/cjs/redis/index.cjs",
+    "./lib/esm/nest/logging.js",
+    "./lib/cjs/nest/logging.cjs",
+    "./lib/esm/nest/index.js",
+    "./lib/cjs/nest/index.cjs"
+  ],
   "files": [
     "lib",
     "dist",
