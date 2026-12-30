@@ -37,8 +37,11 @@ describe("integrations ./utils typing export", () => {
     const indexDts = path.join(typesRoot, "index.d.cts");
     expect(fs.existsSync(indexDts)).toBe(true);
     const content = fs.readFileSync(indexDts, "utf8");
-    expect(content).toContain('export * from "./utils.d.cts"');
+    expect(content).toMatch(
+      /export \* from "\.\/utils(?:\.d\.cts|\.cjs)"/
+    );
     expect(content).not.toContain("./utils/index.d.cts");
+    expect(content).not.toContain("./utils/index.cjs");
   });
 
   it("declares execWithLogging in the ./utils declaration file", () => {
