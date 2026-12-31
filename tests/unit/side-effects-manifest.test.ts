@@ -48,6 +48,12 @@ const EXPECTED_SIDE_EFFECTS = [
   "./lib/cjs/sentry/transactional.cjs",
   "./lib/esm/sentry/angular/index.js",
   "./lib/cjs/sentry/angular/index.cjs",
+  "./lib/esm/feature-flags/index.js",
+  "./lib/cjs/feature-flags/index.cjs",
+  "./lib/esm/feature-flags/extensions.js",
+  "./lib/cjs/feature-flags/extensions.cjs",
+  "./lib/esm/feature-flags/nest/index.js",
+  "./lib/cjs/feature-flags/nest/index.cjs",
 ];
 
 type Probe = {
@@ -108,6 +114,62 @@ console.log("__PROBE__" + JSON.stringify({
   used: typeof USED,
   logKeys: ["organization", "user"].filter((key) => keys.includes(key)).sort(),
 }));`,
+  },
+  {
+    name: "feature-flags",
+    specifier: `${PACKAGE_NAME}/feature-flags`,
+    usedExport: "featureFlag",
+    marker: "/ofrep/v1/evaluate/flags",
+    markerFile: "lib/esm/feature-flags/providers/OfrepProvider.js",
+    prelude: (kind) =>
+      kind === "esm"
+        ? `import { featureFlag as USED } from ${JSON.stringify(`${PACKAGE_NAME}/feature-flags`)};\nimport { Decoration } from "@decaf-ts/decoration";\n`
+        : `const { featureFlag: USED } = require(${JSON.stringify(`${PACKAGE_NAME}/feature-flags`)});\nconst { Decoration } = require("@decaf-ts/decoration");\n`,
+    body: `const decorators = Decoration.decorators || {};
+const extraCount = (key) => {
+  const extras = decorators[key]?.decaf?.extras;
+  if (!extras) return 0;
+  if (typeof extras.size === "number") return extras.size;
+  return Array.isArray(extras) ? extras.length : 0;
+};
+console.log("__PROBE__" + JSON.stringify({
+  used: typeof USED,
+  tableExtras: extraCount("table"),
+  uiguardExtras: extraCount("uiguard"),
+  injectExtras: extraCount("inject"),
+  requiredExtras: extraCount("required"),
+}));`,
+  },
+  {
+    name: "feature-flags-nest",
+    specifier: `${PACKAGE_NAME}/feature-flags/nest`,
+    usedExport: "FeatureFlagModule",
+    marker: "@decaf-ts/for-express",
+    markerFile: "lib/esm/feature-flags/express/index.js",
+    prelude: (kind) =>
+      kind === "esm"
+        ? `import { FeatureFlagModule as USED, getFeatureFlagNestStatus as STATUS } from ${JSON.stringify(`${PACKAGE_NAME}/feature-flags/nest`)};\nimport { getRouteGateEvaluator } from "@decaf-ts/for-nest";\n`
+        : `const { FeatureFlagModule: USED, getFeatureFlagNestStatus: STATUS } = require(${JSON.stringify(`${PACKAGE_NAME}/feature-flags/nest`)});\nconst { getRouteGateEvaluator } = require("@decaf-ts/for-nest");\n`,
+    body: `(async () => {
+const waitForInstalled = async () => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const installed = getRouteGateEvaluator();
+    if (typeof installed === "function") return installed;
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  return getRouteGateEvaluator();
+};
+const installedEvaluator = await waitForInstalled();
+const status = STATUS();
+console.log("__PROBE__" + JSON.stringify({
+  used: typeof USED,
+  evaluator: typeof installedEvaluator,
+  installed: status.routeGate.installed,
+  source: status.routeGate.source,
+  evaluatorKind: status.routeGate.evaluator,
+  framework: status.routeGate.framework,
+}));
+})();`,
   },
 ];
 
@@ -285,6 +347,17 @@ describe("packed consumer sideEffects probes", () => {
         expect(result.used).toBe("function");
         if (probe.name === "nest") {
           expect(result.logKeys).toEqual(["organization", "user"]);
+        } else if (probe.name === "feature-flags") {
+          expect(result.tableExtras).toBeGreaterThan(0);
+          expect(result.uiguardExtras).toBeGreaterThan(0);
+          expect(result.injectExtras).toBeGreaterThan(0);
+          expect(result.requiredExtras).toBeGreaterThan(0);
+        } else if (probe.name === "feature-flags-nest") {
+          expect(result.evaluator).toBe("function");
+          expect(result.installed).toBe(true);
+          expect(result.source).toBe("default");
+          expect(result.evaluatorKind).toBe("feature-flag-runtime");
+          expect(result.framework).toBe("nest");
         } else {
           expect(result.ownership).toContain(probe.name);
         }

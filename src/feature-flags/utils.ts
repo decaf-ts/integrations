@@ -1,3 +1,7 @@
+/**
+ * @module integrations/feature-flags/utils
+ * @summary Feature-key normalization, value parsing, rule evaluation, and error sanitization helpers.
+ */
 import { Metadata } from "@decaf-ts/decoration";
 import {
   FeatureFlagConfig,
@@ -12,6 +16,14 @@ import type {
   FeatureFlagClient,
 } from "./openfeature/types";
 
+/**
+ * Normalizes a feature name to camelCase by trimming, splitting on
+ * underscores/hyphens/whitespace, and removing non-alphanumeric characters.
+ * Already-camelCase names are returned unchanged.
+ *
+ * @param name - Feature name to normalize.
+ * @returns The normalized feature name.
+ */
 export function normalizeFeatureName(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return trimmed;
@@ -33,6 +45,13 @@ export function normalizeFeatureName(name: string): string {
     .replace(/[^a-zA-Z0-9]/g, "");
 }
 
+/**
+ * Parses boolean, numeric, and JSON-object/array runtime string values while
+ * leaving other values unchanged.
+ *
+ * @param value - Value to parse.
+ * @returns The parsed value, or the original value when not parseable.
+ */
 export function parseRuntimeValue(value: unknown): unknown {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
@@ -70,6 +89,13 @@ function normalizeObjectKey(key: string): string {
   ].join("");
 }
 
+/**
+ * Normalizes a raw feature value into a `FeatureFlagValue`, converting object
+ * keys to camelCase and recursively parsing nested runtime values.
+ *
+ * @param value - Raw environment/persisted value.
+ * @returns The normalized value, or `undefined` when the input is undefined.
+ */
 export function normalizeFeatureConfig(
   value: unknown
 ): FeatureFlagValue | undefined {
@@ -89,6 +115,13 @@ export function normalizeFeatureConfig(
   return result;
 }
 
+/**
+ * Normalizes a raw feature registry, normalizing keys and values and dropping
+ * undefined entries. Non-object input yields an empty registry.
+ *
+ * @param value - Raw registry-like value.
+ * @returns The normalized feature registry.
+ */
 export function normalizeFeatureRegistry(
   value: unknown
 ): FeatureFlagRegistry {
@@ -142,6 +175,13 @@ export function featureFlagValueToBoolean(
   return coerceEnabled(parsed) ?? Boolean(parsed);
 }
 
+/**
+ * Evaluates whether a feature value is enabled using the shared boolean
+ * coercion path.
+ *
+ * @param value - Feature value to evaluate.
+ * @returns Whether the feature value is enabled.
+ */
 export function isFeatureFlagEnabled(
   value: FeatureFlagValue | undefined
 ): boolean {
@@ -190,6 +230,14 @@ export function readRawFeatureRegistry(value: unknown): FeatureFlagRegistry {
   );
 }
 
+/**
+ * Looks up a feature by normalized name in a registry and evaluates its
+ * enabled state.
+ *
+ * @param registry - Feature registry to search.
+ * @param featureName - Feature name to look up.
+ * @returns Whether the named feature is enabled.
+ */
 export function isFeatureFlagEnabledByName(
   registry: FeatureFlagRegistry | undefined,
   featureName: string
@@ -197,6 +245,14 @@ export function isFeatureFlagEnabledByName(
   return isFeatureFlagEnabled(registry?.[normalizeFeatureName(featureName)]);
 }
 
+/**
+ * Builds a normalized feature rule from raw feature names, deduplicating and
+ * dropping empty entries.
+ *
+ * @param features - Feature names to include.
+ * @param match - Match mode. Defaults to `"any"`.
+ * @returns The normalized rule.
+ */
 export function normalizeFeatureRule(
   features: string[],
   match: FeatureFlagMatchMode = "any"
@@ -290,6 +346,14 @@ export function ruleMatches(
   });
 }
 
+/**
+ * Evaluates whether a rule is satisfied by an enabled registry, honoring the
+ * rule's `any`/`all` match mode.
+ *
+ * @param rule - Rule to evaluate; absent or empty rules are satisfied.
+ * @param registry - Enabled-feature registry.
+ * @returns `true` when the rule is satisfied.
+ */
 export function isFeatureRuleSatisfied(
   rule: FeatureFlagRule | undefined,
   registry: FeatureFlagRegistry | undefined
@@ -302,6 +366,13 @@ export function isFeatureRuleSatisfied(
   return enabled.length > 0;
 }
 
+/**
+ * Evaluates whether any feature in a rule is enabled in a registry.
+ *
+ * @param rule - Rule to evaluate; absent or empty rules are not blocked.
+ * @param registry - Enabled-feature registry.
+ * @returns `true` when at least one rule feature is enabled.
+ */
 export function isFeatureRuleBlocked(
   rule: FeatureFlagRule | undefined,
   registry: FeatureFlagRegistry | undefined
@@ -310,6 +381,13 @@ export function isFeatureRuleBlocked(
   return rule.features.some((feature) => isFeatureFlagEnabledByName(registry, feature));
 }
 
+/**
+ * Reads typed decoration metadata for a target and key.
+ *
+ * @param target - Class or prototype to read metadata from.
+ * @param key - Metadata key.
+ * @returns The stored metadata, or `undefined` when absent.
+ */
 export function readMetadata<T = unknown>(
   target: object,
   key: string
@@ -317,12 +395,43 @@ export function readMetadata<T = unknown>(
   return Metadata.get(target as any, key) as T | undefined;
 }
 
+/**
+ * Normalizes a feature-access subject type to lowercase.
+ *
+ * @param subjectType - Subject type to normalize.
+ * @returns The normalized subject type.
+ */
 export function normalizeFeatureSubjectType(
   subjectType: FeatureFlagAccessSubjectType | string
 ): FeatureFlagAccessSubjectType {
   return subjectType.trim().toLowerCase() as FeatureFlagAccessSubjectType;
 }
 
+/**
+ * Normalizes a feature-access subject key by trimming surrounding whitespace.
+ *
+ * @param subjectKey - Subject key to normalize.
+ * @returns The trimmed subject key.
+ */
 export function normalizeFeatureSubjectKey(subjectKey: string): string {
   return subjectKey.trim();
+}
+
+const MAX_FEATURE_FLAG_ERROR_LENGTH = 240;
+
+/**
+ * Redacts URL credentials and secret-like query parameters and truncates the
+ * result before it is returned, emitted, or logged.
+ */
+export function sanitizeFeatureFlagError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const redacted = raw
+    .replace(/\/\/[^/\s@]+@/g, "//[REDACTED]@")
+    .replace(
+      /\b(token|secret|password|passwd|authorization|api[-_]?key|credential)=([^\s&;]+)/gi,
+      "$1=[REDACTED]"
+    );
+  return redacted.length > MAX_FEATURE_FLAG_ERROR_LENGTH
+    ? redacted.slice(0, MAX_FEATURE_FLAG_ERROR_LENGTH)
+    : redacted;
 }

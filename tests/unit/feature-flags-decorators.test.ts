@@ -1,7 +1,14 @@
-import { Metadata } from "@decaf-ts/decoration";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Metadata, metadata } from "@decaf-ts/decoration";
+import { auth, Context, PersistenceKeys } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import { OperationKeys } from "@decaf-ts/db-decorators";
-import { routeGatesFor } from "@decaf-ts/for-http/server";
+import {
+  route as serverRoute,
+  routeGatesFor,
+} from "@decaf-ts/for-http/server";
 import {
   FEATURE_FLAG_AUTH_KEY,
   FEATURE_FLAG_BLOCK_KEY,
@@ -26,6 +33,30 @@ import {
 
 const UI_GATES = "ui.visibility-gates";
 const blockMetadataKey = OperationKeys.REFLECT + OperationKeys.BLOCK;
+const AUTH_NAMESPACE_KEY = "auth-namespace";
+
+function namespace(namespaces: string[]) {
+  return metadata(AUTH_NAMESPACE_KEY, namespaces);
+}
+
+class NamespaceAuthDouble {
+  async validate(
+    principal: { namespaces?: string[] },
+    _request?: unknown,
+    _response?: unknown,
+    _isPublic?: boolean,
+    target?: object
+  ): Promise<void> {
+    const required =
+      (Metadata.get(target as any, AUTH_NAMESPACE_KEY) as string[] | undefined) ??
+      [];
+    const namespaces = principal?.namespaces ?? [];
+    const missing = required.filter((namespace) => !namespaces.includes(namespace));
+    if (missing.length > 0) {
+      throw new Error(`Missing required namespaces: ${missing.join(", ")}`);
+    }
+  }
+}
 
 function activate(values: Record<string, unknown>) {
   const engine = new FeatureFlagEngine({
@@ -33,6 +64,80 @@ function activate(values: Record<string, unknown>) {
     keys: Object.keys(values),
   });
   return engine.initialize().then(() => FeatureFlagRuntime.useClient(engine));
+}
+
+function sortedRule(rule: any) {
+  if (!rule) return undefined;
+  return {
+    features: Array.isArray(rule.features)
+      ? [...rule.features].sort()
+      : rule.features,
+    match: rule.match,
+  };
+}
+
+function uiGateSummary(target: any, propertyKey?: string) {
+  const key = propertyKey
+    ? Metadata.key("ui", "properties", propertyKey, "visibility-gates")
+    : UI_GATES;
+  const gates = (Metadata.get(target, key) as any[] | undefined) ?? [];
+  return gates
+    .map((gate) => ({
+      id: gate.id,
+      kind: gate.kind,
+      hasPredicate: typeof gate.predicate === "function",
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function routeGateSummary(target: any, propertyKey?: string) {
+  return routeGatesFor(target, propertyKey)
+    .map((gate) => ({
+      keys: [...gate.keys].sort(),
+      match: gate.match ?? "any",
+      phase: gate.phase,
+      hideAs: gate.hideAs,
+      source: gate.source,
+      operations: gate.operations ? [...gate.operations].sort() : undefined,
+    }))
+    .sort((a, b) =>
+      `${a.source}:${a.phase}:${a.keys.join(",")}:${a.match}`.localeCompare(
+        `${b.source}:${b.phase}:${b.keys.join(",")}:${b.match}`
+      )
+    );
+}
+
+function featureMetadataSummary(target: any, propertyKey?: string) {
+  const block = Metadata.get(target, blockMetadataKey) as
+    | { handler?: unknown }
+    | undefined;
+  return {
+    model: sortedRule(Metadata.get(target, FEATURE_FLAG_MODEL_KEY)),
+    service: sortedRule(Metadata.get(target, FEATURE_FLAG_SERVICE_KEY)),
+    block: sortedRule(Metadata.get(target, FEATURE_FLAG_BLOCK_KEY)),
+    render: sortedRule(Metadata.get(target, FEATURE_FLAG_RENDER_KEY)),
+    hide: sortedRule(Metadata.get(target, FEATURE_FLAG_HIDE_KEY)),
+    ui: uiGateSummary(target, propertyKey),
+    routeGates: routeGateSummary(target, propertyKey),
+    hasBlockHandler: typeof block?.handler === "function",
+  };
+}
+
+function legacyAuthRule(target: any, propertyKey?: string) {
+  const key = propertyKey
+    ? Metadata.key(FEATURE_FLAG_AUTH_KEY, propertyKey)
+    : FEATURE_FLAG_AUTH_KEY;
+  return sortedRule(Metadata.get(target, key));
+}
+
+function walkTs(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...walkTs(full));
+    else if (entry.isFile() && entry.name.endsWith(".ts")) files.push(full);
+  }
+  return files;
 }
 
 describe("@featureFlag decorator metadata contract", () => {
@@ -268,6 +373,41 @@ describe("@featureFlag stacked decorator regression", () => {
     await activate({ x: true, y: true });
     expect(block.handler([], "crud", OperationKeys.DELETE)).toBe(false);
   });
+
+  it("keeps auth metadata and route-hook gates when stacked with featureFlag", () => {
+    @auth("StackedAuth")
+    @featureFlag("x")
+    @featureFlag("y")
+    class StackedAuth {}
+
+    expect(Metadata.get(StackedAuth, PersistenceKeys.AUTH)).toBe("StackedAuth");
+    const serviceRule = Metadata.get(
+      StackedAuth,
+      FEATURE_FLAG_SERVICE_KEY
+    ) as any;
+    expect(serviceRule.features.slice().sort()).toEqual(["x", "y"]);
+    expect(serviceRule.match).toBe("all");
+    expect(routeGatesFor(StackedAuth)).toHaveLength(2);
+
+    class StackedRouteHook {
+      @featureFlag("x")
+      @featureFlag("y")
+      @serverRoute("GET", "/stacked-route-hook")
+      list() {
+        return "ok";
+      }
+    }
+
+    const gates = routeGatesFor(StackedRouteHook, "list");
+    expect(gates).toHaveLength(2);
+    expect(gates.map((gate) => gate.keys.slice().sort())).toEqual(
+      expect.arrayContaining([["x"], ["y"]])
+    );
+    for (const gate of gates) {
+      expect(gate.source).toBe("repository");
+      expect(gate.phase).toBe("request");
+    }
+  });
 });
 
 describe("ui.visibility-gates kind semantics (contract 6.5)", () => {
@@ -362,5 +502,425 @@ describe("ui.visibility-gates kind semantics (contract 6.5)", () => {
 
     await activate({ alpha: false, beta: false });
     expect(visible()).toBe(false); // both gates fail
+  });
+});
+
+describe("@featureFlag independent stacking with auth and namespace decorators", () => {
+  afterEach(() => FeatureFlagRuntime.reset());
+
+  it("keeps @auth metadata and feature artifacts identical in both @auth/@featureFlag orders", () => {
+    @auth("StackedAuthModel")
+    @featureFlag("alpha")
+    class AuthAboveFlag {}
+
+    @featureFlag("alpha")
+    @auth("StackedAuthModel")
+    class FlagAboveAuth {}
+
+    @auth("StackedAuthModel")
+    class AuthOnly {}
+
+    for (const target of [AuthAboveFlag, FlagAboveAuth]) {
+      expect(Metadata.get(target, PersistenceKeys.AUTH)).toBe("StackedAuthModel");
+      expect(Metadata.get(target, PersistenceKeys.AUTH)).toEqual(
+        Metadata.get(AuthOnly, PersistenceKeys.AUTH)
+      );
+      expect(Metadata.get(target, FEATURE_FLAG_AUTH_KEY)).toBeUndefined();
+      expect(Metadata.get(target, AUTH_NAMESPACE_KEY)).toBeUndefined();
+      expect(Metadata.get(target, PersistenceKeys.AUTH_ROLE)).toBeUndefined();
+      expect(routeGatesFor(target)).toEqual([
+        expect.objectContaining({
+          keys: ["alpha"],
+          match: "any",
+          phase: "request",
+          source: "controller",
+        }),
+      ]);
+      expect(routeGatesFor(target)).toHaveLength(1);
+    }
+
+    expect(featureMetadataSummary(AuthAboveFlag)).toEqual(
+      featureMetadataSummary(FlagAboveAuth)
+    );
+    expect(Metadata.get(AuthAboveFlag, FEATURE_FLAG_SERVICE_KEY)).toMatchObject({
+      features: ["alpha"],
+      match: "any",
+    });
+  });
+
+  it("keeps class @auth metadata and member feature gates identical in both orders", () => {
+    @auth("MemberStackAuth")
+    @featureFlag("classFlag")
+    class AuthAboveFlagWithMember {
+      @featureFlag("memberFlag")
+      read() {
+        return "ok";
+      }
+    }
+
+    @featureFlag("classFlag")
+    @auth("MemberStackAuth")
+    class FlagAboveAuthWithMember {
+      @featureFlag("memberFlag")
+      read() {
+        return "ok";
+      }
+    }
+
+    for (const target of [AuthAboveFlagWithMember, FlagAboveAuthWithMember]) {
+      expect(Metadata.get(target, PersistenceKeys.AUTH)).toBe("MemberStackAuth");
+      expect(Metadata.get(target, FEATURE_FLAG_AUTH_KEY)).toBeUndefined();
+      expect(routeGatesFor(target)).toEqual([
+        expect.objectContaining({
+          keys: ["classFlag"],
+          phase: "request",
+          source: "controller",
+        }),
+      ]);
+      expect(routeGatesFor(target, "read")).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            keys: ["memberFlag"],
+            phase: "request",
+            source: "method",
+          }),
+        ])
+      );
+    }
+
+    expect(featureMetadataSummary(AuthAboveFlagWithMember, "read")).toEqual(
+      featureMetadataSummary(FlagAboveAuthWithMember, "read")
+    );
+  });
+
+  it("keeps namespace metadata and feature artifacts identical in both @namespace/@featureFlag orders", () => {
+    @namespace(["tenant:alpha", "tenant:shared"])
+    @featureFlag("alpha")
+    class NamespaceAboveFlag {}
+
+    @featureFlag("alpha")
+    @namespace(["tenant:alpha", "tenant:shared"])
+    class FlagAboveNamespace {}
+
+    @namespace(["tenant:alpha", "tenant:shared"])
+    class NamespaceOnly {}
+
+    @featureFlag("alpha")
+    class NamespaceFeatureFlagOnly {}
+
+    for (const target of [NamespaceAboveFlag, FlagAboveNamespace]) {
+      const namespaces = Metadata.get(target, AUTH_NAMESPACE_KEY);
+      expect(namespaces).toEqual(["tenant:alpha", "tenant:shared"]);
+      expect(namespaces).toEqual(Metadata.get(NamespaceOnly, AUTH_NAMESPACE_KEY));
+      expect(Array.isArray(namespaces)).toBe(true);
+      expect((namespaces as any).features).toBeUndefined();
+      expect(Metadata.get(target, PersistenceKeys.AUTH)).toBeUndefined();
+      expect(Metadata.get(target, PersistenceKeys.AUTH_ROLE)).toBeUndefined();
+      expect(Metadata.get(target, FEATURE_FLAG_AUTH_KEY)).toBeUndefined();
+      expect(routeGatesFor(target)).toEqual([
+        expect.objectContaining({
+          keys: ["alpha"],
+          phase: "request",
+          source: "controller",
+        }),
+      ]);
+      expect(routeGatesFor(target)).toHaveLength(1);
+    }
+
+    expect(featureMetadataSummary(NamespaceAboveFlag)).toEqual(
+      featureMetadataSummary(FlagAboveNamespace)
+    );
+    expect(
+      Metadata.get(NamespaceAboveFlag, FEATURE_FLAG_SERVICE_KEY)
+    ).toMatchObject({
+      features: ["alpha"],
+      match: "any",
+    });
+    expect(Metadata.get(NamespaceOnly, FEATURE_FLAG_SERVICE_KEY)).toBeUndefined();
+    expect(routeGatesFor(NamespaceOnly)).toEqual([]);
+    expect(
+      Metadata.get(NamespaceFeatureFlagOnly, AUTH_NAMESPACE_KEY)
+    ).toBeUndefined();
+    expect(
+      Metadata.get(NamespaceFeatureFlagOnly, PersistenceKeys.AUTH)
+    ).toBeUndefined();
+  });
+});
+
+describe("@featureAuth deprecation compatibility (legacy marker only)", () => {
+  afterEach(() => FeatureFlagRuntime.reset());
+
+  const AUTH_MODEL = "LegacyAuthModel";
+  const NAMESPACES = ["tenant:alpha"];
+
+  it("leaves @auth and @namespace metadata identical with or without @featureAuth in both orders", () => {
+    @auth(AUTH_MODEL)
+    @namespace(NAMESPACES)
+    class AuthNamespaceBaseline {}
+
+    @auth(AUTH_MODEL)
+    @namespace(NAMESPACES)
+    @featureAuth("legacyAuthFlag")
+    class FeatureAuthAppliedFirst {}
+
+    @featureAuth("legacyAuthFlag")
+    @auth(AUTH_MODEL)
+    @namespace(NAMESPACES)
+    class FeatureAuthAppliedLast {}
+
+    for (const target of [
+      AuthNamespaceBaseline,
+      FeatureAuthAppliedFirst,
+      FeatureAuthAppliedLast,
+    ]) {
+      expect(Metadata.get(target, PersistenceKeys.AUTH)).toBe(AUTH_MODEL);
+      expect(Metadata.get(target, AUTH_NAMESPACE_KEY)).toEqual(NAMESPACES);
+      expect(routeGatesFor(target)).toEqual([]);
+      expect(uiGateSummary(target)).toEqual([]);
+      expect(Metadata.get(target, FEATURE_FLAG_MODEL_KEY)).toBeUndefined();
+      expect(Metadata.get(target, FEATURE_FLAG_SERVICE_KEY)).toBeUndefined();
+      expect(Metadata.get(target, FEATURE_FLAG_BLOCK_KEY)).toBeUndefined();
+    }
+    expect(
+      Metadata.get(AuthNamespaceBaseline, FEATURE_FLAG_AUTH_KEY)
+    ).toBeUndefined();
+
+    for (const target of [FeatureAuthAppliedFirst, FeatureAuthAppliedLast]) {
+      expect(legacyAuthRule(target)).toEqual({
+        features: ["legacyAuthFlag"],
+        match: "any",
+      });
+      expect(routeGatesFor(target)).toEqual([]);
+    }
+
+    expect(featureMetadataSummary(FeatureAuthAppliedFirst)).toEqual(
+      featureMetadataSummary(AuthNamespaceBaseline)
+    );
+    expect(featureMetadataSummary(FeatureAuthAppliedLast)).toEqual(
+      featureMetadataSummary(AuthNamespaceBaseline)
+    );
+  });
+
+  it("writes legacy FEATURE_FLAG_AUTH_KEY metadata for classes and members without adding route gates", () => {
+    @auth("LegacyClassAuth")
+    @namespace(["tenant:legacy"])
+    @featureAuth("legacyClassFlag")
+    class LegacyClassTarget {}
+
+    @auth("LegacyMemberAuth")
+    @namespace(["tenant:legacy"])
+    class LegacyMemberTarget {
+      @featureAuth("legacyMemberFlag")
+      read() {
+        return "ok";
+      }
+    }
+
+    class LegacyFeatureAuthRoute {
+      @featureAuth("legacyRouteFlag")
+      @serverRoute("GET", "/legacy-feature-auth")
+      list() {
+        return "ok";
+      }
+    }
+
+    expect(Metadata.get(LegacyClassTarget, PersistenceKeys.AUTH)).toBe(
+      "LegacyClassAuth"
+    );
+    expect(Metadata.get(LegacyClassTarget, AUTH_NAMESPACE_KEY)).toEqual([
+      "tenant:legacy",
+    ]);
+    expect(legacyAuthRule(LegacyClassTarget)).toEqual({
+      features: ["legacyClassFlag"],
+      match: "any",
+    });
+    expect(routeGatesFor(LegacyClassTarget)).toEqual([]);
+    expect(uiGateSummary(LegacyClassTarget)).toEqual([]);
+    expect(Metadata.get(LegacyClassTarget, FEATURE_FLAG_SERVICE_KEY)).toBeUndefined();
+
+    expect(Metadata.get(LegacyMemberTarget, PersistenceKeys.AUTH)).toBe(
+      "LegacyMemberAuth"
+    );
+    expect(Metadata.get(LegacyMemberTarget, AUTH_NAMESPACE_KEY)).toEqual([
+      "tenant:legacy",
+    ]);
+    expect(
+      (Metadata.get(LegacyMemberTarget, FEATURE_FLAG_AUTH_KEY) as any).features
+    ).toBeUndefined();
+    expect(legacyAuthRule(LegacyMemberTarget, "read")).toEqual({
+      features: ["legacyMemberFlag"],
+      match: "any",
+    });
+    expect(routeGatesFor(LegacyMemberTarget)).toEqual([]);
+    expect(routeGatesFor(LegacyMemberTarget, "read")).toEqual([]);
+    expect(uiGateSummary(LegacyMemberTarget, "read")).toEqual([]);
+
+    expect(legacyAuthRule(LegacyFeatureAuthRoute, "list")).toEqual({
+      features: ["legacyRouteFlag"],
+      match: "any",
+    });
+    expect(routeGatesFor(LegacyFeatureAuthRoute)).toEqual([]);
+    expect(routeGatesFor(LegacyFeatureAuthRoute, "list")).toEqual([]);
+    expect(uiGateSummary(LegacyFeatureAuthRoute, "list")).toEqual([]);
+  });
+
+  it("registers the @featureAuth rule key with the runtime", () => {
+    FeatureFlagRuntime.reset();
+
+    @featureAuth("legacyRegisteredClassKey")
+    class RegisteredLegacy {}
+
+    class RegisteredLegacyMember {
+      @featureAuth("legacyRegisteredMemberKey")
+      read() {
+        return "ok";
+      }
+    }
+
+    const engine = FeatureFlagRuntime.withEnvironment();
+    expect(engine.registeredKeys()).toEqual(
+      expect.arrayContaining([
+        "legacyRegisteredClassKey",
+        "legacyRegisteredMemberKey",
+      ])
+    );
+    expect(Metadata.get(RegisteredLegacy, FEATURE_FLAG_AUTH_KEY)).toBeDefined();
+    expect(routeGatesFor(RegisteredLegacy)).toEqual([]);
+    expect(routeGatesFor(RegisteredLegacyMember, "read")).toEqual([]);
+  });
+
+  it("keeps @auth metadata and @namespace enforcement when the legacy FEATURE_FLAG_AUTH_KEY metadata is removed", async () => {
+    @auth("LegacyBehaviorAuth")
+    @namespace(["tenant:alpha"])
+    @featureAuth("legacyBehaviorFlag")
+    class LegacyBehaviorTarget {}
+
+    const authBefore = Metadata.get(LegacyBehaviorTarget, PersistenceKeys.AUTH);
+    const namespaceBefore = Metadata.get(
+      LegacyBehaviorTarget,
+      AUTH_NAMESPACE_KEY
+    );
+    expect(authBefore).toBe("LegacyBehaviorAuth");
+    expect(namespaceBefore).toEqual(["tenant:alpha"]);
+    expect(legacyAuthRule(LegacyBehaviorTarget)).toEqual({
+      features: ["legacyBehaviorFlag"],
+      match: "any",
+    });
+
+    Metadata.set(LegacyBehaviorTarget, FEATURE_FLAG_AUTH_KEY, undefined);
+    expect(
+      Metadata.get(LegacyBehaviorTarget, FEATURE_FLAG_AUTH_KEY)
+    ).toBeUndefined();
+    expect(Metadata.get(LegacyBehaviorTarget, PersistenceKeys.AUTH)).toBe(
+      authBefore
+    );
+    expect(Metadata.get(LegacyBehaviorTarget, AUTH_NAMESPACE_KEY)).toEqual(
+      namespaceBefore
+    );
+
+    const handler = new NamespaceAuthDouble();
+    const principal = {
+      user: "user@example.com",
+      organization: "tenant:alpha",
+      roles: ["reader"],
+      namespaces: ["tenant:alpha"],
+      token: "",
+      isPublic: false,
+    };
+
+    await expect(
+      (handler as any).validate(
+        principal,
+        undefined,
+        undefined,
+        false,
+        LegacyBehaviorTarget,
+        new Context()
+      )
+    ).resolves.toBeUndefined();
+
+    await expect(
+      (handler as any).validate(
+        { ...principal, namespaces: ["tenant:beta"] },
+        undefined,
+        undefined,
+        false,
+        LegacyBehaviorTarget,
+        new Context()
+      )
+    ).rejects.toThrow(/Missing required namespaces: tenant:alpha/);
+  });
+});
+
+describe("@featureAuth guardrail regression", () => {
+  afterEach(() => FeatureFlagRuntime.reset());
+
+  it("keeps @featureFlag as the sole feature rule carrier", () => {
+    @featureAuth("legacyOnlyFlag")
+    class GuardrailFeatureAuthOnly {}
+
+    @featureFlag("flagOnly")
+    class GuardrailFeatureFlagOnly {}
+
+    expect(FEATURE_FLAG_AUTH_KEY).toBe("feature-flags:auth");
+    expect(legacyAuthRule(GuardrailFeatureAuthOnly)).toEqual({
+      features: ["legacyOnlyFlag"],
+      match: "any",
+    });
+    for (const key of [
+      FEATURE_FLAG_MODEL_KEY,
+      FEATURE_FLAG_SERVICE_KEY,
+      FEATURE_FLAG_BLOCK_KEY,
+      FEATURE_FLAG_RENDER_KEY,
+      FEATURE_FLAG_HIDE_KEY,
+    ]) {
+      expect(Metadata.get(GuardrailFeatureAuthOnly, key)).toBeUndefined();
+    }
+    expect(uiGateSummary(GuardrailFeatureAuthOnly)).toEqual([]);
+    expect(routeGatesFor(GuardrailFeatureAuthOnly)).toEqual([]);
+    expect(
+      Metadata.get(GuardrailFeatureAuthOnly, PersistenceKeys.AUTH)
+    ).toBeUndefined();
+    expect(
+      Metadata.get(GuardrailFeatureAuthOnly, AUTH_NAMESPACE_KEY)
+    ).toBeUndefined();
+
+    expect(
+      Metadata.get(GuardrailFeatureFlagOnly, FEATURE_FLAG_SERVICE_KEY)
+    ).toMatchObject({
+      features: ["flagOnly"],
+      match: "any",
+    });
+    expect(
+      Metadata.get(GuardrailFeatureFlagOnly, FEATURE_FLAG_AUTH_KEY)
+    ).toBeUndefined();
+    expect(routeGatesFor(GuardrailFeatureFlagOnly)).toEqual([
+      expect.objectContaining({
+        keys: ["flagOnly"],
+        phase: "request",
+        source: "controller",
+      }),
+    ]);
+  });
+
+  it("adds no FEATURE_FLAG_AUTH_KEY consumer or enforcement outside constants and decorators", () => {
+    const srcRoot = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../../src"
+    );
+    const consumers = walkTs(srcRoot)
+      .filter((file) => {
+        const source = readFileSync(file, "utf8");
+        return (
+          source.includes("FEATURE_FLAG_AUTH_KEY") ||
+          source.includes("feature-flags:auth")
+        );
+      })
+      .map((file) => path.relative(srcRoot, file).split(path.sep).join("/"))
+      .sort();
+    expect(consumers).toEqual([
+      "feature-flags/constants.ts",
+      "feature-flags/decorators.ts",
+    ]);
   });
 });

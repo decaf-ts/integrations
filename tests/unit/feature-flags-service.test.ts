@@ -6,9 +6,11 @@ import {
   FeatureFlagService,
 } from "../../src/feature-flags";
 
-// FeatureFlagService is an @service singleton; reset it so each test observes a
-// genuinely fresh instance (especially the uninitialized / fail-closed cases).
-beforeEach(() => Injectables.reset());
+// FeatureFlagService is an @service singleton; clone the registry so each test
+// observes a genuinely fresh instance while the service's class definition
+// stays registered (reset() drops the definition, so `new` yields an
+// uninitialized object without field initializers).
+beforeEach(() => Injectables.setRegistry(Injectables.clone()));
 
 type Row = Record<string, any>;
 

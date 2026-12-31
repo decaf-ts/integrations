@@ -453,4 +453,138 @@ describe("OfrepProvider", () => {
     );
     await expect(timeout.snapshot()).rejects.toThrow(/timed out/);
   });
+
+  it("sends redirect: error on single and bulk POSTs and fails closed on a redirect", async () => {
+    const calls: Array<{ redirect?: RequestRedirect }> = [];
+    const redirectingFetch = jest.fn(
+      async (_url: unknown, init: RequestInit = {}) => {
+        calls.push({ redirect: init.redirect });
+        if (init.redirect !== "error") {
+          return response(200, {
+            key: "alpha",
+            value: true,
+            flags: [{ key: "alpha", value: true }],
+          });
+        }
+        throw new TypeError("unexpected redirect");
+      }
+    ) as unknown as typeof fetch;
+
+    const singleProvider = providerWith(redirectingFetch, { retries: 0 });
+    const single = await singleProvider.resolveBooleanEvaluation("alpha", true);
+    expect(single).toMatchObject({
+      value: true,
+      reason: "ERROR",
+      errorCode: "GENERAL",
+    });
+    expect(single.errorMessage).toContain("unexpected redirect");
+
+    const bulkProvider = providerWith(redirectingFetch, { retries: 0 });
+    await expect(bulkProvider.snapshot()).rejects.toThrow(
+      /unexpected redirect/
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0].redirect).toBe("error");
+    expect(calls[1].redirect).toBe("error");
+  });
+
+  it("sanitizes and truncates raw fetch errors and server errorDetails and surfaces them via the engine", async () => {
+    const raw = `connect https://user:pass@flags.example.com/v1?token=abc&secret=xyz&other=ok ${"x".repeat(400)}`;
+    const assertSanitized = (message: string | undefined) => {
+      expect(message).toContain("//[REDACTED]@flags.example.com");
+      expect(message).toContain("token=[REDACTED]");
+      expect(message).toContain("secret=[REDACTED]");
+      expect(message).toContain("other=ok");
+      expect(message).not.toContain("user:pass");
+      expect(message).not.toContain("abc");
+      expect(message).not.toContain("xyz");
+      expect(message!.length).toBeLessThanOrEqual(240);
+    };
+
+    const rawFailure = providerWith(
+      jest.fn(async () => Promise.reject(new Error(raw))) as unknown as typeof fetch
+    );
+    const rawDetails = await rawFailure.resolveBooleanEvaluation("alpha", true);
+    expect(rawDetails).toMatchObject({
+      value: true,
+      reason: "ERROR",
+      errorCode: "GENERAL",
+    });
+    assertSanitized(rawDetails.errorMessage);
+
+    const rawEngine = new FeatureFlagEngine({
+      provider: rawFailure,
+      keys: ["alpha"],
+    });
+    await rawEngine.initialize();
+    const rawEngineDetails = rawEngine.getBooleanDetails("alpha", true);
+    expect(rawEngineDetails).toMatchObject({
+      flagKey: "alpha",
+      value: true,
+      reason: "ERROR",
+      errorCode: "GENERAL",
+    });
+    expect(rawEngineDetails.errorMessage).toBe(rawDetails.errorMessage);
+    assertSanitized(rawEngineDetails.errorMessage);
+
+    const flagError = providerWith(
+      jest.fn(async () =>
+        response(200, {
+          key: "alpha",
+          errorCode: "FLAG_NOT_FOUND",
+          errorDetails: raw,
+        })
+      ) as unknown as typeof fetch
+    );
+    const flagErrorDetails = await flagError.resolveBooleanEvaluation("alpha", false);
+    expect(flagErrorDetails).toMatchObject({
+      value: false,
+      reason: "ERROR",
+      errorCode: "FLAG_NOT_FOUND",
+    });
+    assertSanitized(flagErrorDetails.errorMessage);
+
+    const flagErrorEngine = new FeatureFlagEngine({
+      provider: flagError,
+      keys: ["alpha"],
+    });
+    await flagErrorEngine.initialize();
+    const flagErrorEngineDetails = flagErrorEngine.getBooleanDetails("alpha", false);
+    expect(flagErrorEngineDetails).toMatchObject({
+      flagKey: "alpha",
+      value: false,
+      reason: "ERROR",
+      errorCode: "FLAG_NOT_FOUND",
+    });
+    expect(flagErrorEngineDetails.errorMessage).toBe(flagErrorDetails.errorMessage);
+    assertSanitized(flagErrorEngineDetails.errorMessage);
+
+    const serverError = providerWith(
+      jest.fn(async () =>
+        response(500, { errorCode: "INTERNAL", errorDetails: raw })
+      ) as unknown as typeof fetch
+    );
+    const serverDetails = await serverError.resolveBooleanEvaluation("alpha", true);
+    expect(serverDetails).toMatchObject({
+      value: true,
+      reason: "ERROR",
+      errorCode: "GENERAL",
+    });
+    assertSanitized(serverDetails.errorMessage);
+
+    const serverEngine = new FeatureFlagEngine({
+      provider: serverError,
+      keys: ["alpha"],
+    });
+    await serverEngine.initialize();
+    const serverEngineDetails = serverEngine.getBooleanDetails("alpha", true);
+    expect(serverEngineDetails).toMatchObject({
+      flagKey: "alpha",
+      value: true,
+      reason: "ERROR",
+      errorCode: "GENERAL",
+    });
+    expect(serverEngineDetails.errorMessage).toBe(serverDetails.errorMessage);
+    assertSanitized(serverEngineDetails.errorMessage);
+  });
 });

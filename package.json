@@ -269,6 +269,28 @@
       },
       "default": "./lib/esm/feature-flags/index.js"
     },
+    "./feature-flags/nest": {
+      "import": {
+        "types": "./lib/types/feature-flags/nest/index.d.mts",
+        "default": "./lib/esm/feature-flags/nest/index.js"
+      },
+      "require": {
+        "types": "./lib/types/feature-flags/nest/index.d.cts",
+        "default": "./lib/cjs/feature-flags/nest/index.cjs"
+      },
+      "default": "./lib/esm/feature-flags/nest/index.js"
+    },
+    "./feature-flags/express": {
+      "import": {
+        "types": "./lib/types/feature-flags/express/index.d.mts",
+        "default": "./lib/esm/feature-flags/express/index.js"
+      },
+      "require": {
+        "types": "./lib/types/feature-flags/express/index.d.cts",
+        "default": "./lib/cjs/feature-flags/express/index.cjs"
+      },
+      "default": "./lib/esm/feature-flags/express/index.js"
+    },
     "./user-requests": {
       "import": {
         "types": "./lib/types/user-requests/index.d.mts",
@@ -907,6 +929,17 @@
       },
       "default": "./lib/esm/feature-flags/readers/index.js"
     },
+    "./feature-flags/invalidation": {
+      "import": {
+        "types": "./lib/types/feature-flags/invalidation/index.d.mts",
+        "default": "./lib/esm/feature-flags/invalidation/index.js"
+      },
+      "require": {
+        "types": "./lib/types/feature-flags/invalidation/index.d.cts",
+        "default": "./lib/cjs/feature-flags/invalidation/index.cjs"
+      },
+      "default": "./lib/esm/feature-flags/invalidation/index.js"
+    },
     "./fs": {
       "import": {
         "types": "./lib/types/fs/index.d.mts",
@@ -1231,6 +1264,7 @@
     "@azure/keyvault-secrets": "^4.12.0",
     "@azure/storage-blob": "^12.34.0",
     "@decaf-ts/cli": "^0.14.2-0",
+    "@decaf-ts/for-express": "^1.1.0",
     "@decaf-ts/for-nest": "^1.2.1-0",
     "@decaf-ts/for-testing": "^1.4.1-0",
     "@decaf-ts/utils": "^2.3.1-0",
@@ -1243,6 +1277,7 @@
     "@nestjs/platform-express": "^12.4.0",
     "@nestjs/swagger": "^12.1.1",
     "@nestjs/testing": "^12.4.0",
+    "@openfeature/server-sdk": "1.23.0",
     "@playwright/test": "^1.65.0",
     "@types/jest": "^30.0.0",
     "@types/pg": "^8.23.1",
@@ -1280,6 +1315,7 @@
     "@azure/identity": "^4.13.0",
     "@azure/keyvault-secrets": "^4.9.0",
     "@azure/storage-blob": "^12.33.0",
+    "@decaf-ts/for-express": "^1.1.0",
     "@decaf-ts/for-nest": "^1.2.1-0",
     "@google-cloud/secret-manager": "^5.6.0",
     "@google-cloud/storage": "^7.21.0",
@@ -1323,6 +1359,9 @@
       "optional": true
     },
     "@azure/storage-blob": {
+      "optional": true
+    },
+    "@decaf-ts/for-express": {
       "optional": true
     },
     "@decaf-ts/for-nest": {
@@ -1463,7 +1502,13 @@
     "./lib/esm/sentry/transactional.js",
     "./lib/cjs/sentry/transactional.cjs",
     "./lib/esm/sentry/angular/index.js",
-    "./lib/cjs/sentry/angular/index.cjs"
+    "./lib/cjs/sentry/angular/index.cjs",
+    "./lib/esm/feature-flags/index.js",
+    "./lib/cjs/feature-flags/index.cjs",
+    "./lib/esm/feature-flags/extensions.js",
+    "./lib/cjs/feature-flags/extensions.cjs",
+    "./lib/esm/feature-flags/nest/index.js",
+    "./lib/cjs/feature-flags/nest/index.cjs"
   ],
   "files": [
     "lib",
