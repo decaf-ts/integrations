@@ -14,6 +14,7 @@ Published subpaths in `package.json` (every `src/**/index.ts` barrel is exported
 - Filesystem: `fs` (+ `fs/patch`, `fs/search`)
 - Storage & secrets: `blob` (+ `blob/core`, `blob/s3`, `blob/azure`, `blob/gcp`, `blob/local`, `blob/memory`), `secrets` (+ `secrets/core`, `secrets/credentials`, `secrets/fs`, `secrets/model`, `secrets/aws`, `secrets/azure`, `secrets/gcp`, `secrets/onepassword` — historical alias `oneppassword` — `secrets/vault`, `secrets/kubernetes`)
 - Plugins: `plugins` (+ `kibana`, `superset`, `sdk` (+ `sdk/kinds`, `sdk/shared`, `sdk/testing`), `cli`)
+- Observability: `sentry` (+ `sentry/nest`, `sentry/http`, `sentry/angular`) — optional Sentry integration for structured logging, transactional spans, persistence/request breadcrumbs, Express/Nest middleware, and Angular error handling/navigation enrichment; see [Sentry integration](./workdocs/services/sentry.md)
 - Other: `browser`, `cache`, `web` (+ `web/providers`), `a2a`, `knowledge`, `compression`, `triggers` (+ `file`, `ical`, `rss`), `user-requests`
 
 > `ModelSecretService` and `FsSecretService` are re-exported by `./secrets` and
@@ -40,6 +41,41 @@ Published subpaths in `package.json` (every `src/**/index.ts` barrel is exported
 - Namespaced credential management: `Credential` model + `CredentialService` storing secret values encrypted at rest via the model-backed `ModelSecretService`, plus the namespace RLS template/bootstrap (`RlsBootstrapService`, `runAsPrincipal`) — see [Credentials and namespace RLS](#credentials-and-namespace-rls).
 - Filesystem-backed `FsSecretService` (encrypted `decaf.fs-secret.v1` envelopes, never enumerable) with `InfraCredentialBootstrap.ensure()` for infrastructure credentials — see [Credentials and namespace RLS](#credentials-and-namespace-rls).
 - Plain undecorated service classes for every comms/devops/io/blob/secret/HTTP service: construct them directly and boot with an explicit `await instance.boot(config)`, or — on the graph-node path — boot Environment-hermetically with `bootWithoutEnvironment(service, config)` — see [Constructing and booting services](#constructing-and-booting-services).
+- Optional Sentry observability (`./sentry`, `./sentry/nest`, `./sentry/http`, `./sentry/angular`): record-aware `SentryLogger`/`SentryFactory`/`SentryTransport` with one capture per error record and sanitized `Error` egress (the live `Error` identity is preserved on `LogRecord.error` and cloned/sanitized at Sentry egress), A5.4 level mapping, egress sanitizer, `@transactional` span extension, optional persistence observer, Nest/Express request middleware (breadcrumbs/tags only, no default capture), and a separate Angular entry point with providers/ErrorHandler, navigation route enrichment, and import-time route decorator extensions (Angular `@angular/core`/`@angular/router` required for that entry; Sentry peers optional and lazy) — see [Sentry integration](./workdocs/services/sentry.md).
+
+## Sentry observability
+
+`@decaf-ts/integrations/sentry` is an optional, app-owned Sentry integration. The root barrel stays Sentry-free, `@sentry/node ^11.30.0` is an optional peer loaded lazily, and `Sentry.init` remains the application's responsibility. Install exactly one sink mode per process:
+
+```ts
+import * as Sentry from "@sentry/node";
+import { installSentry } from "@decaf-ts/integrations/sentry";
+
+Sentry.init({ dsn: process.env.SENTRY_DSN });
+installSentry({ mode: "factory" }); // or { mode: "transport" }
+```
+
+The record-aware sink keeps the live `Error` on `LogRecord.error` and clones/sanitizes it at Sentry egress (`sanitizeSentryException`) for one `captureException` per error record, emits log/breadcrumb entries for lower levels and actions, maps levels per A5.4 (`fatal`/`critical`/`error` capture; unknown levels fall back to Sentry `info` without capture), sanitizes last-mile egress, and adds optional `@transactional` spans plus persistence/request/Nest/Express breadcrumbs and named tags. Native Sentry pino/winston bridges must not be combined with the decaf sink. `decaf.correlation_id` is emitted only when the record or named context supplies one and is not guaranteed uniform across contexts/workers (ON HOLD). See [Sentry integration](./workdocs/services/sentry.md) for options, sanitizer rules, middleware, Angular setup, mocks, and limitations.
+
+Egress redaction defaults keep exact parity with `@decaf-ts/logging`: the `[REDACTED]` replacement and preserved markers, the shared sensitive-key set (including `pass`, `pwd`, `jwt`, `session`, `sessionId`, `idToken`) and sensitive patterns (including the JWT-shape `eyJ...` three-segment rule), reserved/unsafe key stripping, and depth-bounded traversal (default 12). Override `replacement`, `keys`, `patterns`, `maxDepth`, and `preservedRedactions` through `options.redaction`/`options.sanitizer`; every egress path captures the `sanitizeSentryException` clone, never the raw `Error`.
+
+Angular applications use the separate `./sentry/angular` entry point (never pulled in by the Node entries): import it before route classes are decorated, keep `Sentry.init` app-owned, and register `provideDecafSentryAngular()` or `DecafSentryAngularModule.forRoot()`:
+
+```ts
+import { bootstrapApplication } from "@angular/platform-browser";
+import * as Sentry from "@sentry/angular";
+import { provideDecafSentryAngular } from "@decaf-ts/integrations/sentry/angular";
+
+Sentry.init({
+  dsn: "...",
+  integrations: [Sentry.browserTracingIntegration()],
+});
+bootstrapApplication(AppComponent, {
+  providers: [provideDecafSentryAngular()],
+});
+```
+
+The Angular entry adds `DecafSentryErrorHandler` (sanitizes the exception via `sanitizeSentryException`/`captureSentryException` before `captureException`; the raw `Error` is never forwarded), `SentryNavigationInstrumentation` (`decaf.route.*` scope tags/active-span attributes, `decaf.route` context, and `navigation` breadcrumbs; prefers declared route patterns, templates dynamic URL path segments as `:param`, and sanitizes route metadata/tags/context/span attributes/breadcrumb message+data with `sanitizeSentryString`; no second navigation span and no navigation error capture), and import-time Decoration extensions on `@uiroutes`/`@uipage`/`@uiguard` that preserve base metadata and add `ui.sentry.*` metadata. Global opt-out is `enabled: false` in the provider options (or `setDecafSentryAngularEnabled(false)` before decoration); per-route opt-out is `sentry: false`/`instrument: false` on the decorator config or route data. `@angular/core` and `@angular/router` (`^21.2.0`) are required by apps importing this entry while `@sentry/angular` and `@sentry/browser` (`^11.30.0`) are optional and loaded lazily; the entry never imports `@decaf-ts/for-angular`.
 
 ## Plugin authoring SDK and scaffolder
 
@@ -484,7 +520,7 @@ Optional provider SDKs are imported dynamically on first use rather than at modu
 
 - `axios` is loaded through `loadAxios()` from `@decaf-ts/integrations/shared/http` by `HttpApiService`, Keycloak services, Kibana services, and `TeamsService`.
 - `frappe-js-sdk` loads inside the ERPNext client; `form-data` loads in the Kibana dashboard export; `redis` loads in the Redis transport/context lock/indexes; `ssh2`, `imapflow`, and `nodemailer` load in their respective providers.
-- AWS/Azure/GCS blob SDKs and AWS/Azure/GCP/Kubernetes secret SDKs load when the provider is initialized or first used. `@nestjs/common` is imported type-only by the Nest logger adapter.
+- AWS/Azure/GCS blob SDKs and AWS/Azure/GCP/Kubernetes secret SDKs load when the provider is initialized or first used. `@nestjs/common` is imported type-only by the Nest logger adapter. `@sentry/node` (optional peer) loads through the `./sentry` runtime shim on first use; the package root and `./sentry` import stay Sentry-free until then. The separate `./sentry/angular` entry point statically imports `@angular/core` and `@angular/router` (declared optional peers), never imports `@decaf-ts/for-angular` or `@sentry/*` statically, and loads `@sentry/angular`/`@sentry/browser` lazily through its Angular runtime shim on first use.
 
 Intentionally static imports: `redis/adapter.ts` (`createClient`, required by the synchronous `RedisAdapter.getClient()` contract), `cron-parser` (synchronous cron validation), and `reflect-metadata` (decorator metadata load-order side effect).
 
@@ -504,6 +540,7 @@ dev dependency.
 | Azure | `@azure/identity`, `@azure/keyvault-secrets`, `@azure/storage-blob` | Azure Key Vault secrets and Azure Blob storage |
 | Google Cloud | `@google-cloud/secret-manager`, `@google-cloud/storage`, `@grpc/grpc-js` | Google Secret Manager and GCS blob storage |
 | NestJS | `@nestjs/common`, `@decaf-ts/for-nest` | Nest auth module/integration helpers |
+| Sentry | `@sentry/node` (`^11.30.0`); `@sentry/angular`, `@sentry/browser` (`^11.30.0`) and `@angular/core`, `@angular/router` (`^21.2.0`) for `/sentry/angular` | Optional Sentry logger/transport, spans, and request middleware (`./sentry`, `./sentry/nest`, `./sentry/http`), plus Angular providers/error handler/navigation enrichment (`./sentry/angular`; Angular core/router required by apps importing that entry, Sentry peers lazy); Node >=22.12 for `@sentry/node` |
 | HTTP & forms | `axios`, `form-data` | HTTP-based service transport and multipart uploads |
 | SFTP/SSH | `ssh2` | SFTP helpers and SSH devops |
 | Scheduling | `cron-parser` | Cron trigger parsing |
@@ -543,6 +580,7 @@ Run the integration tests with `npm run test:integration`.
 - [Secret services](./workdocs/services/secrets.md)
 - [Feature flags](./workdocs/services/feature-flags.md)
 - [ERPNext live tests](./workdocs/services/erpnext-live-tests.md)
+- [Sentry integration](./workdocs/services/sentry.md)
 
 ## Compatibility notes (SAA-5421)
 
@@ -591,9 +629,27 @@ Run the integration tests with `npm run test:integration`.
 - **Which peer packages are required?** Only those for the provider you import;
   see [Optional peer dependencies](#optional-peer-dependencies). Optional SDKs
   load lazily on first use, so missing peers surface when the provider is used.
+- **How do I enable Sentry?** Install the optional `@sentry/node ^11.30.0` peer
+  (Node >=22.12), call your own `Sentry.init(...)`, then
+  `installSentry({ mode: "factory" | "transport" })` once per process. Never
+  combine Sentry's native pino/winston bridges with the decaf sink; see
+  [Sentry integration](./workdocs/services/sentry.md).
+- **How do I enable Sentry in Angular?** Import
+  `@decaf-ts/integrations/sentry/angular` before route classes are decorated,
+  keep `Sentry.init` app-owned (include `browserTracingIntegration()`), and add
+  `provideDecafSentryAngular()` or `DecafSentryAngularModule.forRoot()` to the
+  app providers. Angular apps need `@angular/core`/`@angular/router ^21.2.0`;
+  `@sentry/angular`/`@sentry/browser ^11.30.0` stay optional and load lazily.
+  See [Sentry integration](./workdocs/services/sentry.md).
+- **Why is a captured Sentry error marked `decaf.reconstructed`?** The record
+  arrived through a serialized path without a live `Error`; the mapper rebuilt
+  it only from complete `name`/`message`/`stack` fields. Use a record-aware
+  `SentryTransport` to preserve the real instance on `LogRecord.error` (it is
+  still cloned and sanitized at Sentry egress). `decaf.correlation_id`
+  is not guaranteed uniform across contexts/workers (ON HOLD).
 
 ## Notes
 
 - Each subpath can be imported independently; every `src/**/index.ts` barrel is published in `package.json` `exports`.
-- Peer dependencies are marked optional and loaded lazily so consumers only install what they actually use.
+- Peer dependencies are marked optional so consumers only install what they actually use; SDK peers load lazily on first use, except `@angular/core`/`@angular/router`, which are required at import time by the separate `./sentry/angular` entry point.
 - The package is intended to be consumed from the Decaf workspace, but it is self-contained at the source level.

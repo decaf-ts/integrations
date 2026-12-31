@@ -42,6 +42,12 @@ const EXPECTED_SIDE_EFFECTS = [
   "./lib/cjs/nest/logging.cjs",
   "./lib/esm/nest/index.js",
   "./lib/cjs/nest/index.cjs",
+  "./lib/esm/sentry/index.js",
+  "./lib/cjs/sentry/index.cjs",
+  "./lib/esm/sentry/transactional.js",
+  "./lib/cjs/sentry/transactional.cjs",
+  "./lib/esm/sentry/angular/index.js",
+  "./lib/cjs/sentry/angular/index.cjs",
 ];
 
 type Probe = {

@@ -5,6 +5,50 @@
   "main": "lib/esm/index.js",
   "types": "lib/types/index.d.mts",
   "exports": {
+    "./sentry": {
+      "import": {
+        "types": "./lib/types/sentry/index.d.mts",
+        "default": "./lib/esm/sentry/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sentry/index.d.cts",
+        "default": "./lib/cjs/sentry/index.cjs"
+      },
+      "default": "./lib/esm/sentry/index.js"
+    },
+    "./sentry/angular": {
+      "import": {
+        "types": "./lib/types/sentry/angular/index.d.mts",
+        "default": "./lib/esm/sentry/angular/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sentry/angular/index.d.cts",
+        "default": "./lib/cjs/sentry/angular/index.cjs"
+      },
+      "default": "./lib/esm/sentry/angular/index.js"
+    },
+    "./sentry/nest": {
+      "import": {
+        "types": "./lib/types/sentry/nest/index.d.mts",
+        "default": "./lib/esm/sentry/nest/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sentry/nest/index.d.cts",
+        "default": "./lib/cjs/sentry/nest/index.cjs"
+      },
+      "default": "./lib/esm/sentry/nest/index.js"
+    },
+    "./sentry/http": {
+      "import": {
+        "types": "./lib/types/sentry/http/index.d.mts",
+        "default": "./lib/esm/sentry/http/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sentry/http/index.d.cts",
+        "default": "./lib/cjs/sentry/http/index.cjs"
+      },
+      "default": "./lib/esm/sentry/http/index.js"
+    },
     "./browser": {
       "import": {
         "types": "./lib/types/browser/index.d.mts",
@@ -1177,6 +1221,9 @@
     "bench:redis:native": "npm run build && node bin/benchmark-redis-native.cjs"
   },
   "devDependencies": {
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/router": "^21.2.0",
     "@aws-sdk/client-s3": "^3.1164.0",
     "@aws-sdk/client-secrets-manager": "^3.1164.0",
     "@aws-sdk/s3-request-presigner": "^3.1164.0",
@@ -1223,6 +1270,8 @@
     "uuid": "^14.0.3"
   },
   "peerDependencies": {
+    "@angular/core": "^21.2.0",
+    "@angular/router": "^21.2.0",
     "@aws-sdk/client-s3": "^3.1075.0",
     "@aws-sdk/client-secrets-manager": "^3.758.0",
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
@@ -1235,6 +1284,9 @@
     "@grpc/grpc-js": "^1.14.6",
     "@kubernetes/client-node": "^2.0.2",
     "@nestjs/common": "^12.0.0",
+    "@sentry/angular": "^11.30.0",
+    "@sentry/browser": "^11.30.0",
+    "@sentry/node": "^11.30.0",
     "axios": "^1.7.9",
     "cron-parser": "^5.7.0",
     "form-data": "^4.0.6",
@@ -1247,6 +1299,12 @@
     "stripe": "^18.0.0"
   },
   "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/router": {
+      "optional": true
+    },
     "@aws-sdk/client-s3": {
       "optional": true
     },
@@ -1311,6 +1369,15 @@
       "optional": true
     },
     "@nestjs/common": {
+      "optional": true
+    },
+    "@sentry/angular": {
+      "optional": true
+    },
+    "@sentry/browser": {
+      "optional": true
+    },
+    "@sentry/node": {
       "optional": true
     }
   },
@@ -1388,7 +1455,13 @@
     "./lib/esm/nest/logging.js",
     "./lib/cjs/nest/logging.cjs",
     "./lib/esm/nest/index.js",
-    "./lib/cjs/nest/index.cjs"
+    "./lib/cjs/nest/index.cjs",
+    "./lib/esm/sentry/index.js",
+    "./lib/cjs/sentry/index.cjs",
+    "./lib/esm/sentry/transactional.js",
+    "./lib/cjs/sentry/transactional.cjs",
+    "./lib/esm/sentry/angular/index.js",
+    "./lib/cjs/sentry/angular/index.cjs"
   ],
   "files": [
     "lib",
