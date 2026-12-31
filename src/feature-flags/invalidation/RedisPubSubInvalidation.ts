@@ -13,6 +13,8 @@ import type {
 export const FEATURE_FLAG_INVALIDATION_CHANNEL =
   "decaf:feature-flags:invalidation";
 
+const REDIS_SPECIFIER = "redis";
+
 /**
  * Minimal structural surface of the optional `redis` peer used for pub/sub.
  * The peer is loaded dynamically only when no client/factory is injected, so
@@ -147,7 +149,7 @@ export class RedisPubSubInvalidation
     if (this.options.clientFactory) {
       return await this.options.clientFactory();
     }
-    const redis = (await import("redis")) as {
+    const redis = (await import(/* @vite-ignore */ REDIS_SPECIFIER)) as {
       createClient?: (options?: { url?: string }) =>
         | RedisPubSubClientLike
         | Promise<RedisPubSubClientLike>;
