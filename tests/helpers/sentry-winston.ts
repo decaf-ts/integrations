@@ -1,6 +1,5 @@
+import { InternalError } from "@decaf-ts/db-decorators";
 import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 export interface WinstonSupport {
   WinstonLogger: new (
@@ -13,35 +12,31 @@ export interface WinstonSupport {
 
 let cached: WinstonSupport | undefined;
 
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function loadWinstonSupport(): WinstonSupport {
   if (cached) return cached;
   const require = createRequire(import.meta.url);
+  let mod: any;
   try {
-    const mod = require("@decaf-ts/logging/winston");
-    let Transport: any;
-    try {
-      Transport = require("winston-transport");
-    } catch {
-      Transport = undefined;
-    }
-    if (mod?.WinstonLogger && Transport) {
-      cached = { WinstonLogger: mod.WinstonLogger, Transport };
-      return cached;
-    }
-  } catch {
-    // Fall through to the sibling logging build used in the shared worktree.
-  }
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const loggingRoot = path.resolve(here, "../../../logging");
-  const mod = require(path.join(loggingRoot, "lib/cjs/winston/index.cjs"));
-  let Transport: any;
-  try {
-    Transport = require(path.join(loggingRoot, "node_modules/winston-transport"));
-  } catch {
-    Transport = require("winston-transport");
+    mod = require("@decaf-ts/logging/winston");
+  } catch (error) {
+    throw new InternalError(
+      `Unable to load @decaf-ts/logging/winston for Sentry tests: ${describeError(error)}`
+    );
   }
   if (!mod?.WinstonLogger) {
-    throw new Error("Unable to load WinstonLogger for Sentry tests");
+    throw new InternalError("Unable to load WinstonLogger for Sentry tests");
+  }
+  let Transport: any;
+  try {
+    Transport = require("winston-transport");
+  } catch (error) {
+    throw new InternalError(
+      `Unable to load winston-transport for Sentry tests: ${describeError(error)}`
+    );
   }
   cached = { WinstonLogger: mod.WinstonLogger, Transport };
   return cached;
