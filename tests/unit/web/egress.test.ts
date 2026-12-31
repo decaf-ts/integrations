@@ -51,6 +51,9 @@ const BLOCKED_URLS = [
   "http://[::ffff:10.0.0.1]/",
   "http://localhost/",
   "http://metadata.google.internal/computeMetadata/v1/",
+  "https://[64:ff9b::a9fe:a9fe]/v1",
+  "https://[::a9fe:a9fe]/v1",
+  "http://[2002:a9fe:a9fe::]/v1",
 ];
 
 describe("egress guard: literal blocked destinations (SAA-2972 F-2)", () => {
@@ -106,6 +109,36 @@ describe("egress guard: DNS rebinding (SAA-2972 F-2)", () => {
         )
       )
     ).resolves.toBe("WEB_BLOCKED_URL");
+  });
+
+  it("judges the IPv4 address embedded in a resolved IPv6 address", async () => {
+    const resolveTo = (address: string) =>
+      resolveEgressTarget("https://cdn.public-looking.example/asset", {
+        resolveHost: async () => [{ address, family: 6 }],
+      });
+    for (const address of [
+      "64:ff9b::a9fe:a9fe",
+      "64:FF9B::169.254.169.254",
+      "0:0:0:0:0:0:a9fe:a9fe",
+      "2002:0a00:0001:0:0:0:0:1",
+      "0:0:0:0:0:ffff:7f00:1",
+    ]) {
+      await expect(asyncWebCodeOf(() => resolveTo(address))).resolves.toBe(
+        "WEB_BLOCKED_URL"
+      );
+    }
+    await expect(resolveTo("64:ff9b::808:808")).resolves.toMatchObject({
+      address: "64:ff9b::808:808",
+      family: 6,
+    });
+  });
+
+  it("still allows an embedded address that the allowlist names", async () => {
+    await expect(
+      resolveEgressTarget("https://[64:ff9b::a9fe:a9fe]/v1", {
+        allowlist: ["64:ff9b::a9fe:a9fe"],
+      })
+    ).resolves.toMatchObject({ address: "64:ff9b::a9fe:a9fe" });
   });
 
   it("uses the first validated address as the pinned target", async () => {
