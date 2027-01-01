@@ -93,6 +93,17 @@
       },
       "default": "./lib/esm/a2a/index.js"
     },
+    "./control": {
+      "import": {
+        "types": "./lib/types/control/index.d.mts",
+        "default": "./lib/esm/control/index.js"
+      },
+      "require": {
+        "types": "./lib/types/control/index.d.cts",
+        "default": "./lib/cjs/control/index.cjs"
+      },
+      "default": "./lib/esm/control/index.js"
+    },
     "./knowledge": {
       "import": {
         "types": "./lib/types/knowledge/index.d.mts",
