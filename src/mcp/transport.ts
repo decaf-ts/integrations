@@ -1,4 +1,8 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import {
+  spawnProcessTree,
+  terminateProcessTree,
+} from "../process/process-tree";
 import { McpError } from "./errors";
 import type {
   McpHttpServerConfig,
@@ -381,11 +385,15 @@ export class StdioTransport extends JsonRpcPeer {
   }
 
   async start(): Promise<void> {
-    const child = spawn(this.options.command, this.options.args ?? [], {
-      cwd: this.options.cwd,
-      env: { ...process.env, ...(this.options.env ?? {}) },
-      stdio: ["pipe", "pipe", "pipe"],
-    }) as ChildProcessWithoutNullStreams;
+    const child = spawnProcessTree(
+      this.options.command,
+      this.options.args ?? [],
+      {
+        cwd: this.options.cwd,
+        env: { ...process.env, ...(this.options.env ?? {}) },
+        stdio: ["pipe", "pipe", "pipe"],
+      }
+    ) as ChildProcessWithoutNullStreams;
     this.child = child;
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -453,6 +461,7 @@ export class StdioTransport extends JsonRpcPeer {
 
   async close(): Promise<void> {
     const child = this.child;
+    const pid = child?.pid;
     this.child = undefined;
     this.fail(this.closeError());
     if (!child) return;
@@ -461,6 +470,7 @@ export class StdioTransport extends JsonRpcPeer {
     } catch {
       // The child may already have closed its stdin.
     }
+    terminateProcessTree(pid, child, this.closeTimeoutMs);
     await new Promise<void>((resolve) => {
       if (child.exitCode !== null || child.signalCode !== null) {
         resolve();
@@ -473,21 +483,9 @@ export class StdioTransport extends JsonRpcPeer {
         clearTimeout(timer);
         resolve();
       };
-      const timer = setTimeout(() => {
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          // The child may have exited between the check and the kill.
-        }
-        done();
-      }, this.closeTimeoutMs);
+      const timer = setTimeout(done, this.closeTimeoutMs + 1_000);
       timer.unref?.();
       child.once("exit", done);
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        done();
-      }
     });
   }
 

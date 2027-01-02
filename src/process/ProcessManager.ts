@@ -1,9 +1,4 @@
-import {
-  spawn,
-  spawnSync,
-  type ChildProcess,
-  type StdioOptions,
-} from "node:child_process";
+import type { ChildProcess, StdioOptions } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import {
@@ -13,6 +8,7 @@ import {
   ProcessValidationError,
 } from "./errors";
 import { BoundedOutputBuffer } from "./output";
+import { signalProcessTree, spawnProcessTree } from "./process-tree";
 import type {
   ManagedProcessHandle,
   ProcessInfo,
@@ -66,30 +62,6 @@ function positiveInteger(
     );
   }
   return value as number;
-}
-
-function signalProcessGroup(
-  pid: number | undefined,
-  signal: NodeJS.Signals,
-  child: ChildProcess | undefined
-): void {
-  if (pid === undefined || pid <= 0) return;
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    return;
-  }
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    try {
-      child?.kill(signal);
-    } catch {
-      // The group may already be gone; termination stays idempotent.
-    }
-  }
 }
 
 class ManagedProcess implements ManagedProcessHandle {
@@ -165,12 +137,10 @@ class ManagedProcess implements ManagedProcessHandle {
 
     let child: ChildProcess;
     try {
-      child = spawn(program, args, {
+      child = spawnProcessTree(program, args, {
         cwd: this.cwd,
         env: spec.env ? { ...process.env, ...spec.env } : process.env,
         shell: false,
-        detached: process.platform !== "win32",
-        windowsHide: true,
         stdio,
       });
     } catch (error) {
@@ -274,7 +244,7 @@ class ManagedProcess implements ManagedProcessHandle {
   private requestTermination(signal: NodeJS.Signals): void {
     if (this.terminationStarted || this.settled) return;
     this.terminationStarted = true;
-    signalProcessGroup(this.pidValue, signal, this.child);
+    signalProcessTree(this.pidValue, signal, this.child);
 
     if (signal === "SIGKILL") {
       this.escalationDone = true;
@@ -284,7 +254,7 @@ class ManagedProcess implements ManagedProcessHandle {
 
     this.escalationTimer = setTimeout(() => {
       this.escalationDone = true;
-      signalProcessGroup(this.pidValue, "SIGKILL", this.child);
+      signalProcessTree(this.pidValue, "SIGKILL", this.child);
       this.maybeFinalize();
     }, this.graceMs);
 

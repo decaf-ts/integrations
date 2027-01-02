@@ -11,13 +11,29 @@
  *     ran across process restarts.
  *   - MCP_FIXTURE_DUPLICATE_TOOLS: when "1", list `echo` twice to exercise the
  *     duplicate-tool protocol guard.
+ *   - MCP_FIXTURE_PID_FILE: write this process' pid here on startup.
+ *   - MCP_FIXTURE_GRANDCHILD_PID_FILE: spawn a long-lived grandchild that
+ *     ignores SIGTERM and write its pid here (process-tree proof).
  */
 
 const fs = require("node:fs");
+const { spawn } = require("node:child_process");
 
 const fixtureId = process.env.MCP_FIXTURE_ID || "fixture";
 const counterFile = process.env.MCP_FIXTURE_COUNTER_FILE;
 const duplicateTools = process.env.MCP_FIXTURE_DUPLICATE_TOOLS === "1";
+const pidFile = process.env.MCP_FIXTURE_PID_FILE;
+const grandchildPidFile = process.env.MCP_FIXTURE_GRANDCHILD_PID_FILE;
+
+if (pidFile) fs.writeFileSync(pidFile, String(process.pid));
+if (grandchildPidFile) {
+  const grandchild = spawn(
+    process.execPath,
+    ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 60000);"],
+    { stdio: "ignore" }
+  );
+  fs.writeFileSync(grandchildPidFile, String(grandchild.pid));
+}
 
 const TOOL_DESCRIPTORS = [
   {

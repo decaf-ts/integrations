@@ -1,5 +1,9 @@
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
+import {
+  spawnProcessTree,
+  terminateProcessTree,
+} from "../process/process-tree";
 import { JobError } from "./errors";
 import type { JobHooks, JobLogSink, JobOutcome, JobSpec } from "./types";
 
@@ -48,30 +52,6 @@ function assertArgv(argv: unknown): string[] {
   return [...(argv as string[])];
 }
 
-function terminateGroup(
-  child: ChildProcess | undefined,
-  signal: NodeJS.Signals
-): void {
-  const pid = child?.pid;
-  if (pid === undefined || pid <= 0) return;
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    return;
-  }
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    try {
-      child?.kill(signal);
-    } catch {
-      // The group is already gone; termination stays idempotent.
-    }
-  }
-}
-
 /**
  * @description Builds a {@link JobSpec} that runs an external command as a managed background job.
  * @summary Validates the argv, resolves the working directory, defaults the label to the joined argv and the kind to `"bash"`, normalizes `graceMs`, and propagates `owner` and `logSink` onto the spec. The returned spec's `run` spawns the program without a shell (detached process group on non-Windows), forwards `stdout`/`stderr` chunks to `job.append` with their channels, and returns cancel/done hooks. Cancelling sends `SIGTERM` to the process group and escalates to `SIGKILL` after `graceMs`; the done promise settles with `completed`, `failed` or `killed` plus exit code/detail.
@@ -108,7 +88,6 @@ export function createCommandSpec(input: CommandJobInput): JobSpec {
       let settled = false;
       let cancelRequested = false;
       let cancelReason: string | undefined;
-      let escalation: ReturnType<typeof setTimeout> | undefined;
       let resolveDone!: (outcome: JobOutcome) => void;
       const done = new Promise<JobOutcome>((resolvePromise) => {
         resolveDone = resolvePromise;
@@ -117,20 +96,14 @@ export function createCommandSpec(input: CommandJobInput): JobSpec {
       const settle = (outcome: JobOutcome): void => {
         if (settled) return;
         settled = true;
-        if (escalation !== undefined) {
-          clearTimeout(escalation);
-          escalation = undefined;
-        }
         resolveDone(outcome);
       };
 
       try {
-        child = spawn(program, args, {
+        child = spawnProcessTree(program, args, {
           cwd,
           env: input.env ? { ...process.env, ...input.env } : process.env,
           shell: false,
-          detached: process.platform !== "win32",
-          windowsHide: true,
           stdio: ["ignore", "pipe", "pipe"],
         });
       } catch (error: unknown) {
@@ -172,12 +145,7 @@ export function createCommandSpec(input: CommandJobInput): JobSpec {
           if (settled || cancelRequested) return;
           cancelRequested = true;
           cancelReason = reason;
-          terminateGroup(child, "SIGTERM");
-          escalation = setTimeout(() => {
-            if (settled) return;
-            terminateGroup(child, "SIGKILL");
-          }, graceMs);
-          escalation.unref?.();
+          terminateProcessTree(child?.pid, child, graceMs);
         },
         done,
       };

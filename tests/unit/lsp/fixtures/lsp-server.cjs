@@ -14,6 +14,8 @@
  *   - LSP_FIXTURE_REFERENCES_FILE: append the raw params of every
  *     textDocument/references request as one JSON line (includeDeclaration proof).
  *   - LSP_FIXTURE_HOVER: override the markdown hover payload.
+ *   - LSP_FIXTURE_GRANDCHILD_PID_FILE: spawn a long-lived grandchild that
+ *     ignores SIGTERM and write its pid here (process-tree proof).
  *
  * The workspace is the spawned process' cwd (the provider sets cwd to the
  * canonical workspace root), so definition/reference URIs point at
@@ -21,6 +23,7 @@
  */
 
 const { appendFileSync, writeFileSync } = require("node:fs");
+const { spawn } = require("node:child_process");
 const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -28,6 +31,7 @@ const hang = process.env.LSP_FIXTURE_HANG === "1";
 const pidFile = process.env.LSP_FIXTURE_PID_FILE;
 const exitFile = process.env.LSP_FIXTURE_EXIT_FILE;
 const referencesFile = process.env.LSP_FIXTURE_REFERENCES_FILE;
+const grandchildPidFile = process.env.LSP_FIXTURE_GRANDCHILD_PID_FILE;
 const hoverText =
   process.env.LSP_FIXTURE_HOVER || "```ts\nconst subject = 42\n```";
 
@@ -36,6 +40,14 @@ function record(file, value) {
 }
 
 if (pidFile) writeFileSync(pidFile, String(process.pid));
+if (grandchildPidFile) {
+  const grandchild = spawn(
+    process.execPath,
+    ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 60000);"],
+    { stdio: "ignore" }
+  );
+  writeFileSync(grandchildPidFile, String(grandchild.pid));
+}
 
 function subjectUri() {
   return pathToFileURL(resolve("subject.ts")).href;

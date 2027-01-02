@@ -1,8 +1,9 @@
-import {
-  spawn,
-  type ChildProcessWithoutNullStreams,
-} from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { LspError } from "./errors";
+import {
+  spawnProcessTree,
+  terminateProcessTree,
+} from "../process/process-tree";
 import { ignore } from "./async";
 import { encodeMessage, MessageDecoder } from "./framing";
 
@@ -45,6 +46,7 @@ export class LspConnection {
   private stderr = "";
   private closeReason?: Error;
   private processClosed = false;
+  private terminating = false;
   private closedResolve!: () => void;
   readonly closed: Promise<void>;
 
@@ -62,11 +64,11 @@ export class LspConnection {
       this.closedResolve = resolve;
     });
     try {
-      this.child = spawn(spec.command, spec.args ?? [], {
+      this.child = spawnProcessTree(spec.command, spec.args ?? [], {
         cwd: spec.cwd,
         env: { ...process.env, ...(spec.env ?? {}) },
         stdio: ["pipe", "pipe", "pipe"],
-      });
+      }) as ChildProcessWithoutNullStreams;
     } catch (error: unknown) {
       this.fail(this.spawnFailure(error));
       this.markClosed();
@@ -138,21 +140,9 @@ export class LspConnection {
 
   terminate(): void {
     const child = this.child;
-    if (!child || this.processClosed) return;
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      ignore();
-    }
-    const timer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        ignore();
-      }
-    }, this.killGraceMs);
-    timer.unref?.();
-    child.once("exit", () => clearTimeout(timer));
+    if (!child || this.terminating) return;
+    this.terminating = true;
+    terminateProcessTree(child.pid, child, this.killGraceMs);
   }
 
   async waitForExit(signal?: AbortSignal): Promise<void> {
